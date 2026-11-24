@@ -9,7 +9,6 @@
   height: 100%;
   max-height: 100%;
   min-height: 0;
-  overflow: hidden;
 }
 
 .dashboard-page {
@@ -20,7 +19,6 @@
   height: 100%;
   max-height: 100%;
   min-height: 0;
-  overflow: hidden;
 }
 
 // ── Avatar (Solid Black Circle with White Icon) ──────────────────────────────
@@ -138,7 +136,6 @@
   gap: 0.6rem;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
 }
 
 .grid-col-left {
@@ -146,7 +143,6 @@
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
 }
 
 .grid-col-right {
@@ -155,7 +151,6 @@
   gap: 0.6rem;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
 }
 
 // ── Panel Card (Header + Constrained Body + Footer with Pagination) ──────────
@@ -174,6 +169,8 @@
     padding: 0.42rem 0.85rem;
     border-bottom: 1px solid $border-light;
     background-color: #ffffff;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
 
     .panel-title {
       font-size: 0.8rem;
@@ -242,6 +239,8 @@
     font-size: 0.72rem;
     background-color: $bg-surface-subtle;
     border-top: 1px solid $border-light;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
   }
 
   .footer-link {
