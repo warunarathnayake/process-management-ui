@@ -69,9 +69,9 @@
             <th scope="col" style="width: 50px;">#</th>
             <th scope="col">SO Number</th>
             <th scope="col">Customer</th>
-            <th scope="col">Ordered Items</th>
             <th scope="col">Delivery</th>
             <th scope="col" class="text-end">Net Total</th>
+            <th scope="col">Payment</th>
             <th scope="col">Status</th>
             <th scope="col" class="text-center">Actions</th>
           </tr>
@@ -109,17 +109,6 @@
               </div>
             </td>
 
-            <!-- Items Summary -->
-            <td>
-              <div class="d-flex flex-column name-wrap">
-                <span class="fw-medium text-black ellipsis-text" [title]="itemsSummary(so)">{{ itemsSummary(so) }}</span>
-                <span class="sub-text text-muted">
-                  {{ so.items.length }} {{ so.items.length === 1 ? 'SKU' : 'SKUs' }}
-                  <ng-container *ngIf="so.discountPercent > 0"> · {{ so.discountPercent }}% disc.</ng-container>
-                </span>
-              </div>
-            </td>
-
             <!-- Delivery Date -->
             <td>
               <span class="fw-medium text-black">{{ so.deliveryDate | date:'dd MMM yyyy' }}</span>
@@ -129,8 +118,16 @@
             <td class="text-end">
               <div class="fw-bold text-black">{{ orderTotal(so) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
               <div class="sub-text text-muted" *ngIf="so.discountPercent > 0">
-                Sub {{ orderSubtotal(so) | currency:'Rs. ':'symbol':'1.2-2' }}
+                Sub {{ orderSubtotal(so) | currency:'Rs. ':'symbol':'1.2-2' }} · {{ so.discountPercent }}% disc.
               </div>
+            </td>
+
+            <!-- Auto-Derived Read-Only Payment Status -->
+            <td>
+              <span class="so-pay-badge" [ngClass]="paymentBadgeClass(so)">
+                <i class="bi" [ngClass]="paymentBadgeIcon(so)"></i>
+                {{ paymentStatus(so) }}
+              </span>
             </td>
 
             <!-- Order Status -->
@@ -148,6 +145,13 @@
                 aria-label="View Details"
                 (click)="openViewModal(so)">
                 <i class="bi bi-eye fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="Order Payments"
+                [disabled]="!canManagePayments(so)"
+                (click)="navigateToPayments(so)">
+                <i class="bi bi-wallet2 fs-5"></i>
               </button>
               <button
                 class="btn btn-sm btn-link p-1 text-secondary action-btn"
@@ -179,6 +183,9 @@
         <span class="legend-label">Actions:</span>
         <span class="legend-item">
           <i class="bi bi-eye text-secondary"></i> View Details
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-wallet2 text-secondary"></i> Order Payments
         </span>
         <span class="legend-item">
           <i class="bi bi-pencil-square text-secondary"></i> Edit Sales Order
@@ -603,7 +610,7 @@
       </div>
 
       <!-- Modal Body -->
-      <div class="modal-body px-4 py-2 so-form-modal-body" [class.pb-3]="!canEdit(vso)">
+      <div class="modal-body px-4 py-2 so-form-modal-body" [class.pb-3]="!canEdit(vso) && !canManagePayments(vso)">
         <!-- SO Summary Box -->
         <div class="so-summary-box rounded-3 mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2 flex-shrink-0">
           <div class="d-flex align-items-center gap-2 min-w-0">
@@ -621,6 +628,10 @@
             </div>
           </div>
           <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <span class="so-pay-badge" [ngClass]="paymentBadgeClass(vso)">
+              <i class="bi" [ngClass]="paymentBadgeIcon(vso)"></i>
+              {{ paymentStatus(vso) }}
+            </span>
             <span class="so-status-badge" [ngClass]="statusBadgeClass(vso.status)">
               <i class="bi" [ngClass]="statusIcon(vso.status)"></i>
               {{ vso.status }}
@@ -736,8 +747,16 @@
       </div>
 
       <!-- Modal Footer -->
-      <div class="modal-footer border-0 px-4 gap-2 flex-shrink-0 so-modal-footer" *ngIf="canEdit(vso)">
+      <div class="modal-footer border-0 px-4 gap-2 flex-shrink-0 so-modal-footer" *ngIf="canEdit(vso) || canManagePayments(vso)">
         <button
+          *ngIf="canManagePayments(vso)"
+          type="button"
+          class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide"
+          (click)="navigateToPayments(vso)">
+          <i class="bi bi-wallet2"></i> Order Payments
+        </button>
+        <button
+          *ngIf="canEdit(vso)"
           type="button"
           class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide"
           (click)="editFromView()">

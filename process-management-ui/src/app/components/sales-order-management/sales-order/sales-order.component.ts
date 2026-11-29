@@ -1,7 +1,9 @@
-import { Component, signal, computed } from '@angular/core';
+import { Component, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
+import { DerivedOrderPaymentStatus, SalesOrderStoreService } from '../sales-order-store.service';
 
 export type SalesOrderStatus =
   | 'Draft'
@@ -72,6 +74,8 @@ interface CatalogProduct {
   styleUrls: ['./sales-order.component.scss']
 })
 export class SalesOrderComponent {
+  private readonly router = inject(Router);
+  private readonly orderStore = inject(SalesOrderStoreService);
 
   // ── Reference Catalogs (Customers & Finished Products) ────────────────────
   readonly customersCatalog: CatalogCustomer[] = [
@@ -146,172 +150,8 @@ export class SalesOrderComponent {
   viewItemsPage     = signal(1);
   viewItemsPageSize = signal(1);
 
-  // ── Initial Mock Dataset (10 Sales Orders) ────────────────────────────────
-  salesOrders = signal<SalesOrder[]>([
-    {
-      id: 1,
-      soNumber: 'SO-2026-001',
-      customerCode: 'CUS-001',
-      customerName: 'Ceylon Luxe Spa & Wellness',
-      orderDate: '2026-02-08',
-      deliveryDate: '2026-02-15',
-      paymentTerms: 'Net 30',
-      discountPercent: 5,
-      discountScheme: 'Wholesale Tier',
-      status: 'Delivered',
-      notes: 'Private label spa amenities — Ceylon Dew Botanics',
-      items: [
-        { productSku: 'PRD-SKN-001', productName: 'Rosewater Hydrating Face Mist',    pack: 'Bottle (100ml)', quantity: 60, unitPrice: 24.00 },
-        { productSku: 'PRD-BDY-005', productName: 'Exfoliating Himalayan Salt Scrub', pack: 'Jar (200ml)',    quantity: 64, unitPrice: 19.50 }
-      ]
-    },
-    {
-      id: 2,
-      soNumber: 'SO-2026-002',
-      customerCode: 'CUS-002',
-      customerName: 'Serene Grand Hotels & Resorts',
-      orderDate: '2026-02-14',
-      deliveryDate: '2026-02-24',
-      paymentTerms: 'Net 45',
-      discountPercent: 8,
-      discountScheme: 'Hospitality & Spa Tier',
-      status: 'Delivered',
-      notes: 'Guest room amenity restock for 3 properties',
-      items: [
-        { productSku: 'PRD-BDY-004', productName: 'Whipped Shea & Cocoa Body Butter', pack: 'Tub (200ml)',   quantity: 150, unitPrice: 22.00 },
-        { productSku: 'PRD-FRG-010', productName: 'Eau de Parfum - Jasmine & Oud',    pack: 'Bottle (50ml)', quantity: 27,  unitPrice: 65.00 }
-      ]
-    },
-    {
-      id: 3,
-      soNumber: 'SO-2026-003',
-      customerCode: 'CUS-003',
-      customerName: 'Aura Botanics Retail Ltd.',
-      orderDate: '2026-03-02',
-      deliveryDate: '2026-03-09',
-      paymentTerms: 'Net 30',
-      discountPercent: 10,
-      discountScheme: 'Bulk Partner Tier',
-      status: 'Delivered',
-      items: [
-        { productSku: 'PRD-SKN-003', productName: 'Botanical Ceramide Barrier Cream', pack: 'Jar (50g)',             quantity: 50, unitPrice: 34.00 },
-        { productSku: 'PRD-HAR-007', productName: 'Argan & Rosemary Scalp Oil',       pack: 'Dropper Bottle (50ml)', quantity: 40, unitPrice: 21.00 }
-      ]
-    },
-    {
-      id: 4,
-      soNumber: 'SO-2026-004',
-      customerCode: 'CUS-005',
-      customerName: 'PureGlow Aesthetics Clinic',
-      orderDate: '2026-03-10',
-      deliveryDate: '2026-03-18',
-      paymentTerms: 'Advance Payment',
-      discountPercent: 8,
-      discountScheme: 'Hospitality & Spa Tier',
-      status: 'Dispatched',
-      notes: 'Clinic retail shelf — PureGlow DermaLab label',
-      items: [
-        { productSku: 'PRD-SKN-002', productName: 'Niacinamide 10% + Zinc Serum', pack: 'Dropper Bottle (30ml)', quantity: 100, unitPrice: 28.50 }
-      ]
-    },
-    {
-      id: 5,
-      soNumber: 'SO-2026-005',
-      customerCode: 'CUS-004',
-      customerName: 'Velvet & Vine Beauty Boutiques',
-      orderDate: '2026-03-15',
-      deliveryDate: '2026-03-22',
-      paymentTerms: 'Net 15',
-      discountPercent: 8,
-      discountScheme: 'Hospitality & Spa Tier',
-      status: 'Dispatched',
-      items: [
-        { productSku: 'PRD-MAK-009', productName: 'Velvet Matte Weightless Foundation', pack: 'Pump Bottle (30ml)', quantity: 45, unitPrice: 38.00 },
-        { productSku: 'PRD-LIP-008', productName: 'Tinted Peptide Overnight Lip Mask',  pack: 'Pot (15g)',          quantity: 30, unitPrice: 14.50 },
-        { productSku: 'PRD-HAR-006', productName: 'Keratin Nourishing Hair Mask',       pack: 'Jar (200ml)',        quantity: 20, unitPrice: 26.00 }
-      ]
-    },
-    {
-      id: 6,
-      soNumber: 'SO-2026-006',
-      customerCode: 'CUS-006',
-      customerName: 'Lotus & Fern Eco Resort',
-      orderDate: '2026-03-20',
-      deliveryDate: '2026-03-30',
-      paymentTerms: 'Net 30',
-      discountPercent: 8,
-      discountScheme: 'Hospitality & Spa Tier',
-      status: 'Confirmed',
-      notes: 'Eco-friendly refill packaging requested',
-      items: [
-        { productSku: 'PRD-BDY-005', productName: 'Exfoliating Himalayan Salt Scrub', pack: 'Jar (200ml)',    quantity: 80, unitPrice: 19.50 },
-        { productSku: 'PRD-SKN-001', productName: 'Rosewater Hydrating Face Mist',    pack: 'Bottle (100ml)', quantity: 50, unitPrice: 24.00 }
-      ]
-    },
-    {
-      id: 7,
-      soNumber: 'SO-2026-007',
-      customerCode: 'CUS-007',
-      customerName: "Gentlemen's Barber Co.",
-      orderDate: '2026-03-24',
-      deliveryDate: '2026-03-28',
-      paymentTerms: 'Cash on Delivery',
-      discountPercent: 3,
-      discountScheme: 'Trade Starter Tier',
-      status: 'Confirmed',
-      items: [
-        { productSku: 'PRD-MEN-012', productName: 'Sandalwood Beard Grooming Elixir', pack: 'Bottle (30ml)', quantity: 60, unitPrice: 18.50 }
-      ]
-    },
-    {
-      id: 8,
-      soNumber: 'SO-2026-008',
-      customerCode: 'CUS-008',
-      customerName: 'Little Blossom Baby Care',
-      orderDate: '2026-03-26',
-      deliveryDate: '2026-04-04',
-      paymentTerms: 'Net 15',
-      discountPercent: 3,
-      discountScheme: 'Trade Starter Tier',
-      status: 'Draft',
-      notes: 'Awaiting final quantity confirmation from buyer',
-      items: [
-        { productSku: 'PRD-BDY-004', productName: 'Whipped Shea & Cocoa Body Butter', pack: 'Tub (200ml)', quantity: 40, unitPrice: 22.00 }
-      ]
-    },
-    {
-      id: 9,
-      soNumber: 'SO-2026-009',
-      customerCode: 'CUS-003',
-      customerName: 'Aura Botanics Retail Ltd.',
-      orderDate: '2026-03-27',
-      deliveryDate: '2026-04-06',
-      paymentTerms: 'Net 30',
-      discountPercent: 10,
-      discountScheme: 'Bulk Partner Tier',
-      status: 'Draft',
-      items: [
-        { productSku: 'PRD-SKN-002', productName: 'Niacinamide 10% + Zinc Serum',  pack: 'Dropper Bottle (30ml)', quantity: 80, unitPrice: 28.50 },
-        { productSku: 'PRD-HAR-006', productName: 'Keratin Nourishing Hair Mask',  pack: 'Jar (200ml)',           quantity: 35, unitPrice: 26.00 }
-      ]
-    },
-    {
-      id: 10,
-      soNumber: 'SO-2026-010',
-      customerCode: 'CUS-002',
-      customerName: 'Serene Grand Hotels & Resorts',
-      orderDate: '2026-03-12',
-      deliveryDate: '2026-03-20',
-      paymentTerms: 'Net 45',
-      discountPercent: 5,
-      discountScheme: 'Wholesale Tier',
-      status: 'Cancelled',
-      notes: 'Cancelled — event postponed by customer',
-      items: [
-        { productSku: 'PRD-FRG-010', productName: 'Eau de Parfum - Jasmine & Oud', pack: 'Bottle (50ml)', quantity: 20, unitPrice: 65.00 }
-      ]
-    }
-  ]);
+  // ── Shared Sales Orders Dataset ───────────────────────────────────────────
+  readonly salesOrders = this.orderStore.salesOrders;
 
   // ── Computed ──────────────────────────────────────────────────────────────
   filteredOrders = computed(() => {
@@ -456,12 +296,6 @@ export class SalesOrderComponent {
     return this.round2(this.formSubtotal() - this.formDiscount());
   }
 
-  itemsSummary(so: SalesOrder): string {
-    if (so.items.length === 0) return '—';
-    const first = so.items[0].productName;
-    return so.items.length === 1 ? first : `${first} +${so.items.length - 1} more`;
-  }
-
   statusBadgeClass(status: SalesOrderStatus): string {
     switch (status) {
       case 'Draft':      return 'so-status-draft';
@@ -482,12 +316,48 @@ export class SalesOrderComponent {
     }
   }
 
+  paymentStatus(so: SalesOrder): DerivedOrderPaymentStatus {
+    return this.orderStore.orderPaymentStatus(so);
+  }
+
+  paymentPaidAmount(so: SalesOrder): number {
+    return this.orderStore.orderNonVoidedPaid(so.soNumber);
+  }
+
+  paymentBadgeClass(so: SalesOrder): string {
+    switch (this.paymentStatus(so)) {
+      case 'Paid':             return 'so-pay-paid';
+      case 'Pending Clearing': return 'so-pay-clearing';
+      case 'Partially Paid':   return 'so-pay-partial';
+      default:                 return 'so-pay-unpaid';
+    }
+  }
+
+  paymentBadgeIcon(so: SalesOrder): string {
+    switch (this.paymentStatus(so)) {
+      case 'Paid':             return 'bi-check-circle-fill';
+      case 'Pending Clearing': return 'bi-hourglass-split';
+      case 'Partially Paid':   return 'bi-pie-chart-fill';
+      default:                 return 'bi-dash-circle';
+    }
+  }
+
+  canManagePayments(so: SalesOrder): boolean {
+    return so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered';
+  }
+
   canEdit(so: SalesOrder): boolean {
     return so.status === 'Draft' || so.status === 'Confirmed';
   }
 
   canDelete(so: SalesOrder): boolean {
-    return so.status === 'Draft' || so.status === 'Cancelled';
+    return (so.status === 'Draft' || so.status === 'Cancelled') && this.orderStore.orderNonVoidedPaid(so.soNumber) === 0;
+  }
+
+  navigateToPayments(so: SalesOrder): void {
+    if (!this.canManagePayments(so)) return;
+    this.closeViewModal();
+    this.router.navigate(['/sales-payments'], { queryParams: { so: so.soNumber } });
   }
 
   // ── Line Items Pagination (Create / Edit Modal) ───────────────────────────

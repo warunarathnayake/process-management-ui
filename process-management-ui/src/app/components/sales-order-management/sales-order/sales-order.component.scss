@@ -164,8 +164,9 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
-// ── Sales Order Status Badges ────────────────────────────────────────────────
-.so-status-badge {
+// ── Sales Order & Auto-Derived Payment Status Badges ─────────────────────────
+.so-status-badge,
+.so-pay-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -174,12 +175,21 @@
   font-size: 0.73rem;
   font-weight: 600;
   white-space: nowrap;
+}
 
+.so-status-badge {
   &.so-status-draft      { background: #e2e8f0; color: #334155; }
   &.so-status-confirmed  { background: #dbeafe; color: #1d4ed8; }
   &.so-status-dispatched { background: #fef3c7; color: #b45309; }
   &.so-status-delivered  { background: #dcfce7; color: #15803d; }
   &.so-status-cancelled  { background: #fee2e2; color: #dc2626; }
+}
+
+.so-pay-badge {
+  &.so-pay-paid     { background: #dcfce7; color: #15803d; }
+  &.so-pay-clearing { background: #fef3c7; color: #b45309; }
+  &.so-pay-partial  { background: #e0f2fe; color: #0369a1; }
+  &.so-pay-unpaid   { background: #f1f5f9; color: #475569; }
 }
 
 // ── Window-Responsive Modals (Dynamically Scales Width & Height on Resize) ──
