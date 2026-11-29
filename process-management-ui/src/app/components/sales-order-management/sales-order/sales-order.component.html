@@ -1,0 +1,751 @@
+<div class="sales-order-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-clipboard-check-fill me-2 text-black-50"></i>Sales Orders
+      </h4>
+      <p class="page-subtitle mb-0">Create and manage customer sales orders, line-item pricing, discounts, and fulfillment status</p>
+    </div>
+    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+      <i class="bi bi-clipboard-plus me-1"></i> Create Sales Order
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <!-- Search Input -->
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true">
+        <i class="bi bi-search"></i>
+      </span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        placeholder="Search by SO number, customer, or product…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button
+        *ngIf="searchQuery()"
+        type="button"
+        class="btn btn-link btn-sm search-clear-btn"
+        (click)="onSearch('')"
+        title="Clear search">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <!-- Customer Filter -->
+    <div class="customer-filter">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="customerFilter()"
+        (ngModelChange)="setCustomerFilter($event)">
+        <option value="All">All Customers</option>
+        <option *ngFor="let c of customersCatalog" [value]="c.code">{{ c.name }}</option>
+      </select>
+    </div>
+
+    <!-- Status Filter Buttons -->
+    <div class="btn-group status-filter" role="group" aria-label="Sales order status filter">
+      <button
+        *ngFor="let st of statusFilters"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === st"
+        (click)="setStatusFilter(st)"
+      >{{ st }}</button>
+    </div>
+  </div>
+
+  <!-- Sales Orders Table -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+      <table class="table table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 50px;">#</th>
+            <th scope="col">SO Number</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Ordered Items</th>
+            <th scope="col">Delivery</th>
+            <th scope="col" class="text-end">Net Total</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Empty State -->
+          <tr *ngIf="filteredOrders().length === 0">
+            <td colspan="8" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No sales orders found matching your criteria.
+            </td>
+          </tr>
+
+          <!-- Sales Order Rows -->
+          <tr *ngFor="let so of paginatedOrders(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <!-- SO Number & Order Date -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="avatar">
+                  <i class="bi bi-clipboard-check"></i>
+                </div>
+                <div class="d-flex flex-column name-wrap">
+                  <span class="fw-semibold text-black">{{ so.soNumber }}</span>
+                  <span class="sub-text text-muted">Ordered {{ so.orderDate | date:'dd MMM yyyy' }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Customer -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="fw-medium text-black ellipsis-text" [title]="so.customerName">{{ so.customerName }}</span>
+                <span class="sub-text text-muted">{{ so.customerCode }} · {{ so.paymentTerms }}</span>
+              </div>
+            </td>
+
+            <!-- Items Summary -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="fw-medium text-black ellipsis-text" [title]="itemsSummary(so)">{{ itemsSummary(so) }}</span>
+                <span class="sub-text text-muted">
+                  {{ so.items.length }} {{ so.items.length === 1 ? 'SKU' : 'SKUs' }}
+                  <ng-container *ngIf="so.discountPercent > 0"> · {{ so.discountPercent }}% disc.</ng-container>
+                </span>
+              </div>
+            </td>
+
+            <!-- Delivery Date -->
+            <td>
+              <span class="fw-medium text-black">{{ so.deliveryDate | date:'dd MMM yyyy' }}</span>
+            </td>
+
+            <!-- Net Total -->
+            <td class="text-end">
+              <div class="fw-bold text-black">{{ orderTotal(so) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+              <div class="sub-text text-muted" *ngIf="so.discountPercent > 0">
+                Sub {{ orderSubtotal(so) | currency:'Rs. ':'symbol':'1.2-2' }}
+              </div>
+            </td>
+
+            <!-- Order Status -->
+            <td>
+              <span class="so-status-badge" [ngClass]="statusBadgeClass(so.status)">
+                <i class="bi" [ngClass]="statusIcon(so.status)"></i>
+                {{ so.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center">
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="View Details"
+                (click)="openViewModal(so)">
+                <i class="bi bi-eye fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="Edit Sales Order"
+                [disabled]="!canEdit(so)"
+                (click)="openEditModal(so)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-danger action-btn"
+                aria-label="Delete Sales Order"
+                [disabled]="!canDelete(so)"
+                (click)="deleteSalesOrder(so)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredOrders().length }} sales orders
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item">
+          <i class="bi bi-eye text-secondary"></i> View Details
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-pencil-square text-secondary"></i> Edit Sales Order
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-trash3 text-danger"></i> Delete Sales Order
+        </span>
+      </div>
+
+      <nav aria-label="Sales orders pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() - 1)"
+              [disabled]="currentPage() === 1"
+              aria-label="Previous">
+              Previous
+            </button>
+          </li>
+          <li
+            *ngFor="let p of pageNumbers()"
+            class="page-item"
+            [class.active]="currentPage() === p">
+            <button type="button" class="page-link" (click)="goToPage(p)">{{ p }}</button>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() + 1)"
+              [disabled]="currentPage() === totalPages()"
+              aria-label="Next">
+              Next
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+</div>
+
+<!-- Create / Edit Sales Order Modal -->
+<div class="modal fade show d-block so-window-modal" data-bs-theme="light" tabindex="-1" *ngIf="showModal()" (click)="closeModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog so-window-modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 px-4 d-block flex-shrink-0 so-modal-header">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-clipboard-plus-fill me-2 text-black-50"></i>
+            {{ isEditMode() ? 'Edit Sales Order' : 'Create Sales Order' }}
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          {{ isEditMode() ? 'Update customer sales order details, quantities, and order status. Unit prices and discount schemes apply automatically.' : 'Select a customer and add finished goods and quantities. Unit prices and discount schemes apply automatically.' }}
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-2 so-form-modal-body">
+        <!-- Top Header Fields (Fluid Window-Responsive Grid) -->
+        <div class="so-form-fields-grid flex-shrink-0 mb-2">
+          <!-- SO Number -->
+          <div class="field-span-3">
+            <label class="form-label form-label-sm">SO Number</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-hash"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm text-uppercase"
+                [(ngModel)]="formData.soNumber"
+              />
+            </div>
+          </div>
+
+          <!-- Customer -->
+          <div class="field-span-5">
+            <label class="form-label form-label-sm">Customer</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-people"></i></span>
+              <select
+                class="form-select form-select-sm"
+                [(ngModel)]="formData.customerCode"
+                (ngModelChange)="onCustomerChange($event)">
+                <option *ngFor="let c of customersCatalog" [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Payment Terms -->
+          <div class="field-span-4">
+            <label class="form-label form-label-sm">Payment Terms</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-credit-card"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.paymentTerms">
+                <option *ngFor="let t of paymentTermsList" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Order Date -->
+          <div class="field-span-3">
+            <label class="form-label form-label-sm">Order Date</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
+              <input
+                type="date"
+                class="form-control form-control-sm"
+                [(ngModel)]="formData.orderDate"
+              />
+            </div>
+          </div>
+
+          <!-- Delivery Date -->
+          <div class="field-span-3">
+            <label class="form-label form-label-sm">Scheduled Delivery</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-check"></i></span>
+              <input
+                type="date"
+                class="form-control form-control-sm"
+                [(ngModel)]="formData.deliveryDate"
+              />
+            </div>
+          </div>
+
+          <!-- Auto Discount Scheme -->
+          <div class="field-span-3">
+            <label class="form-label form-label-sm">Discount Scheme</label>
+            <div class="input-group input-group-sm readonly-group">
+              <span class="input-group-text"><i class="bi bi-percent"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm readonly-input"
+                [value]="formDiscountLabel()"
+                readonly
+                tabindex="-1"
+              />
+              <span class="input-group-text calc-tag">Auto</span>
+            </div>
+          </div>
+
+          <!-- Notes -->
+          <div class="field-span-3">
+            <label class="form-label form-label-sm">Notes / Remarks</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Delivery or private label notes…"
+                [(ngModel)]="formData.notes"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Line Items (Flex-fills remaining modal height) -->
+        <div class="so-items-section mb-2">
+          <div class="d-flex align-items-center justify-content-between mb-1 flex-shrink-0">
+            <label class="form-label form-label-sm mb-0">Order Line Items</label>
+            <button
+              type="button"
+              class="btn btn-outline-dark btn-sm py-1 px-2"
+              style="font-size: 0.75rem;"
+              (click)="addLineItem()">
+              <i class="bi bi-plus-circle me-1"></i> Add Item
+            </button>
+          </div>
+
+          <div class="so-items-wrap so-items-wrap-fill" data-bs-theme="light">
+            <div
+              class="so-items-body"
+              [appAutoPageSize]="itemsPageSize"
+              [autoPageSizeCurrentPage]="itemsPage"
+              [autoPageSizeRowHeight]="46">
+              <table class="table table-striped align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 46%;">Product</th>
+                    <th scope="col" style="width: 22%;">Quantity</th>
+                    <th scope="col" style="width: 18%;">Unit Price (Rs.)</th>
+                    <th scope="col" class="text-end" style="width: 10%;">Line Total</th>
+                    <th scope="col" class="text-center" style="width: 4%;"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of pagedFormItems(); let idx = index">
+                    <!-- Product Select -->
+                    <td>
+                      <select
+                        class="form-select form-select-sm"
+                        [ngModel]="item.productSku"
+                        (ngModelChange)="onLineProductChange(lineIndex(idx), $event)">
+                        <option *ngFor="let p of productsCatalog" [value]="p.sku">
+                          {{ p.name }} ({{ p.sku }} · {{ p.pack }})
+                        </option>
+                      </select>
+                    </td>
+
+                    <!-- Quantity -->
+                    <td>
+                      <div class="input-group input-group-sm">
+                        <input
+                          type="number"
+                          class="form-control form-control-sm"
+                          min="1"
+                          [(ngModel)]="item.quantity"
+                        />
+                        <span class="input-group-text unit-addon">units</span>
+                        <button
+                          class="btn btn-outline theme-secondary input-group-btn"
+                          type="button"
+                          aria-label="Decrease"
+                          (click)="adjustLineQty(lineIndex(idx), -1, $event)">
+                          <i class="bi bi-dash-circle"></i>
+                        </button>
+                        <button
+                          class="btn btn-outline theme-secondary input-group-btn"
+                          type="button"
+                          aria-label="Increase"
+                          (click)="adjustLineQty(lineIndex(idx), 1, $event)">
+                          <i class="bi bi-plus-circle"></i>
+                        </button>
+                      </div>
+                    </td>
+
+                    <!-- Unit Price (Auto-picked from Product Pricing) -->
+                    <td>
+                      <div class="input-group input-group-sm readonly-group">
+                        <span class="input-group-text fw-semibold">Rs.</span>
+                        <input
+                          type="text"
+                          class="form-control form-control-sm text-end fw-medium readonly-input"
+                          [value]="item.unitPrice | number:'1.2-2'"
+                          readonly
+                          tabindex="-1"
+                        />
+                        <span class="input-group-text calc-tag">Auto</span>
+                      </div>
+                    </td>
+
+                    <!-- Line Total -->
+                    <td class="text-end fw-semibold text-black">
+                      {{ (item.quantity || 0) * (item.unitPrice || 0) | currency:'Rs. ':'symbol':'1.2-2' }}
+                    </td>
+
+                    <!-- Remove -->
+                    <td class="text-center">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-link p-0 text-danger"
+                        aria-label="Remove Item"
+                        [disabled]="formData.items.length <= 1"
+                        (click)="removeLineItem(lineIndex(idx))">
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="so-items-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span class="text-black-50 small">
+                Showing {{ itemsShowingFrom() }} to {{ itemsShowingTo() }} of {{ formData.items.length }} {{ formData.items.length === 1 ? 'item' : 'items' }}
+              </span>
+
+              <div class="action-legend" aria-label="Order items actions legend">
+                <span class="legend-label">Action:</span>
+                <span class="legend-item">
+                  <i class="bi bi-trash3 text-danger"></i> Remove Item
+                </span>
+              </div>
+
+              <div class="d-flex align-items-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                  <span class="text-muted small">
+                    Subtotal: <strong class="text-black">{{ formSubtotal() | currency:'Rs. ':'symbol':'1.2-2' }}</strong>
+                  </span>
+                  <span class="text-muted small" *ngIf="formDiscountPercent() > 0">
+                    Disc ({{ formDiscountPercent() }}%): <strong class="text-black">-{{ formDiscount() | currency:'Rs. ':'symbol':'1.2-2' }}</strong>
+                  </span>
+                  <div>
+                    <span class="text-muted small me-2">Net Total:</span>
+                    <span class="fw-bold text-black fs-6">{{ formTotal() | currency:'Rs. ':'symbol':'1.2-2' }}</span>
+                  </div>
+                </div>
+
+                <nav aria-label="Order items pagination" *ngIf="itemsTotalPages() > 1">
+                  <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+                    <li class="page-item" [class.disabled]="itemsPage() === 1">
+                      <button
+                        type="button"
+                        class="page-link"
+                        (click)="goToItemsPage(itemsPage() - 1)"
+                        [disabled]="itemsPage() === 1"
+                        aria-label="Previous">
+                        Previous
+                      </button>
+                    </li>
+                    <li
+                      *ngFor="let p of itemsPageNumbers()"
+                      class="page-item"
+                      [class.active]="itemsPage() === p">
+                      <button type="button" class="page-link" (click)="goToItemsPage(p)">{{ p }}</button>
+                    </li>
+                    <li class="page-item" [class.disabled]="itemsPage() === itemsTotalPages()">
+                      <button
+                        type="button"
+                        class="page-link"
+                        (click)="goToItemsPage(itemsPage() + 1)"
+                        [disabled]="itemsPage() === itemsTotalPages()"
+                        aria-label="Next">
+                        Next
+                      </button>
+                    </li>
+                  </ul>
+                </nav>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status -->
+        <div class="flex-shrink-0 so-status-section">
+          <label class="form-label form-label-sm d-block">Order Status</label>
+          <div class="d-flex align-items-center gap-4 pt-1 flex-wrap">
+            <div class="form-check form-check-inline mb-0">
+              <input
+                class="form-check-input"
+                type="radio"
+                name="soStatus"
+                id="statusSoDraft"
+                value="Draft"
+                [(ngModel)]="formData.status"
+              />
+              <label class="form-check-label" for="statusSoDraft">Draft</label>
+            </div>
+            <div class="form-check form-check-inline mb-0">
+              <input
+                class="form-check-input"
+                type="radio"
+                name="soStatus"
+                id="statusSoConfirmed"
+                value="Confirmed"
+                [(ngModel)]="formData.status"
+              />
+              <label class="form-check-label" for="statusSoConfirmed">Confirmed</label>
+            </div>
+            <div class="form-check form-check-inline mb-0" *ngIf="isEditMode()">
+              <input
+                class="form-check-input"
+                type="radio"
+                name="soStatus"
+                id="statusSoCancelled"
+                value="Cancelled"
+                [(ngModel)]="formData.status"
+              />
+              <label class="form-check-label" for="statusSoCancelled">Cancelled</label>
+            </div>
+          </div>
+          <p class="modal-field-desc mt-1 mb-0">
+            {{ formData.status === 'Draft'
+              ? 'Draft orders can be revised before confirming stock allocation and dispatch.'
+              : formData.status === 'Confirmed'
+                ? 'Confirmed orders are approved for batch allocation, invoicing, and dispatch.'
+                : 'Cancelled orders are closed and excluded from active fulfillment.' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 gap-2 flex-shrink-0 so-modal-footer">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveSalesOrder()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showModal()" (click)="closeModal()"></div>
+
+<!-- View Sales Order Details Modal -->
+<div class="modal fade show d-block so-window-modal" data-bs-theme="light" tabindex="-1" *ngIf="showViewModal() && viewingSO() as vso" (click)="closeViewModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog so-window-modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 px-4 d-block flex-shrink-0 so-modal-header">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-clipboard-check-fill me-2 text-black-50"></i>
+            Sales Order Details
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeViewModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          Complete customer order summary, product line items, and discount breakdown.
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-2 so-form-modal-body" [class.pb-3]="!canEdit(vso)">
+        <!-- SO Summary Box -->
+        <div class="so-summary-box rounded-3 mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2 flex-shrink-0">
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <div class="avatar">
+              <i class="bi bi-clipboard-check"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="fw-semibold text-black small text-truncate">{{ vso.soNumber }} · {{ vso.customerName }} ({{ vso.customerCode }})</div>
+              <div class="sub-text text-muted text-truncate">
+                Ordered {{ vso.orderDate | date:'dd MMM yyyy' }} · Scheduled Delivery {{ vso.deliveryDate | date:'dd MMM yyyy' }} · {{ vso.paymentTerms }}
+              </div>
+              <div *ngIf="vso.notes" class="sub-text text-muted mt-1 text-truncate">
+                <i class="bi bi-chat-left-text me-1"></i>{{ vso.notes }}
+              </div>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <span class="so-status-badge" [ngClass]="statusBadgeClass(vso.status)">
+              <i class="bi" [ngClass]="statusIcon(vso.status)"></i>
+              {{ vso.status }}
+            </span>
+          </div>
+        </div>
+
+        <!-- 4-Card Financials & Quantity Strip -->
+        <div class="so-metrics-grid mb-2 flex-shrink-0">
+          <div class="metric-card rounded-3">
+            <div class="metric-label text-muted text-truncate">Total Quantity</div>
+            <div class="fw-bold text-black metric-value text-truncate">{{ orderTotalUnits(vso) | number }} units</div>
+            <div class="sub-text text-muted text-truncate">Across {{ vso.items.length }} {{ vso.items.length === 1 ? 'SKU' : 'SKUs' }}</div>
+          </div>
+          <div class="metric-card rounded-3">
+            <div class="metric-label text-muted text-truncate">Gross Subtotal</div>
+            <div class="fw-bold text-black metric-value text-truncate">{{ orderSubtotal(vso) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            <div class="sub-text text-muted text-truncate">Before discount</div>
+          </div>
+          <div class="metric-card rounded-3">
+            <div class="metric-label text-muted text-truncate">Order Discount</div>
+            <div class="fw-bold text-black metric-value text-truncate">{{ orderDiscount(vso) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            <div class="sub-text text-muted text-truncate">
+              {{ vso.discountPercent > 0 ? (vso.discountPercent + '% · ' + (vso.discountScheme || 'Scheme')) : '0% · Standard Pricing' }}
+            </div>
+          </div>
+          <div class="metric-card rounded-3">
+            <div class="metric-label text-muted text-truncate">Net Order Total</div>
+            <div class="fw-bold text-black metric-value text-truncate">{{ orderTotal(vso) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            <div class="sub-text text-muted text-truncate">Terms: {{ vso.paymentTerms }}</div>
+          </div>
+        </div>
+
+        <!-- Ordered Products Table -->
+        <div class="so-items-section">
+          <h6 class="form-section-title mb-1 flex-shrink-0">
+            <i class="bi bi-box-seam me-2"></i>Ordered Finished Goods
+          </h6>
+          <div class="so-items-wrap so-items-wrap-fill" data-bs-theme="light">
+            <div
+              class="so-items-body"
+              [appAutoPageSize]="viewItemsPageSize"
+              [autoPageSizeCurrentPage]="viewItemsPage"
+              [autoPageSizeRowHeight]="46">
+              <table class="table table-striped align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 38%;">Product</th>
+                    <th scope="col" style="width: 22%;">Packaging</th>
+                    <th scope="col" class="text-end" style="width: 12%;">Quantity</th>
+                    <th scope="col" class="text-end" style="width: 14%;">Unit Price</th>
+                    <th scope="col" class="text-end" style="width: 14%;">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of pagedViewItems()">
+                    <td class="text-truncate">
+                      <div class="fw-medium text-black text-truncate" [title]="item.productName">{{ item.productName }}</div>
+                      <div class="sub-text text-muted"><span class="code-badge">{{ item.productSku }}</span></div>
+                    </td>
+                    <td class="text-truncate" [title]="item.pack">{{ item.pack }}</td>
+                    <td class="text-end fw-semibold">{{ item.quantity | number }} units</td>
+                    <td class="text-end">{{ item.unitPrice | currency:'Rs. ':'symbol':'1.2-2' }}</td>
+                    <td class="text-end fw-bold">{{ item.quantity * item.unitPrice | currency:'Rs. ':'symbol':'1.2-2' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="so-items-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span class="text-black-50 small">
+                Showing {{ viewItemsShowingFrom() }} to {{ viewItemsShowingTo() }} of {{ vso.items.length }} {{ vso.items.length === 1 ? 'item' : 'items' }}
+              </span>
+              <div class="d-flex align-items-center gap-3">
+                <div>
+                  <span class="text-muted small me-2">Net Order Total:</span>
+                  <span class="fw-bold text-black fs-6">{{ orderTotal(vso) | currency:'Rs. ':'symbol':'1.2-2' }}</span>
+                </div>
+                <nav aria-label="Ordered items pagination" *ngIf="viewItemsTotalPages() > 1">
+                  <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+                    <li class="page-item" [class.disabled]="viewItemsPage() === 1">
+                      <button
+                        type="button"
+                        class="page-link"
+                        (click)="goToViewItemsPage(viewItemsPage() - 1)"
+                        [disabled]="viewItemsPage() === 1"
+                        aria-label="Previous">
+                        Previous
+                      </button>
+                    </li>
+                    <li
+                      *ngFor="let p of viewItemsPageNumbers()"
+                      class="page-item"
+                      [class.active]="viewItemsPage() === p">
+                      <button type="button" class="page-link" (click)="goToViewItemsPage(p)">{{ p }}</button>
+                    </li>
+                    <li class="page-item" [class.disabled]="viewItemsPage() === viewItemsTotalPages()">
+                      <button
+                        type="button"
+                        class="page-link"
+                        (click)="goToViewItemsPage(viewItemsPage() + 1)"
+                        [disabled]="viewItemsPage() === viewItemsTotalPages()"
+                        aria-label="Next">
+                        Next
+                      </button>
+                    </li>
+                  </ul>
+                </nav>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 gap-2 flex-shrink-0 so-modal-footer" *ngIf="canEdit(vso)">
+        <button
+          type="button"
+          class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide"
+          (click)="editFromView()">
+          <i class="bi bi-pencil-square"></i> Edit Order
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showViewModal()" (click)="closeViewModal()"></div>

@@ -135,6 +135,16 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'sales-orders',
+        loadComponent: () =>
+          import('./components/sales-order-management/sales-order/sales-order.component').then(m => m.SalesOrderComponent)
+      },
+      {
+        path: 'sales-order',
+        redirectTo: 'sales-orders',
+        pathMatch: 'full'
+      },
+      {
         path: '',
         redirectTo: 'dashboard',
         pathMatch: 'full'
@@ -222,6 +232,11 @@ export const routes: Routes = [
     path: 'private-label-product',
     loadComponent: () =>
       import('./components/product-item-management/private-label-product/private-label-product.component').then(m => m.PrivateLabelProductComponent)
+  },
+  {
+    path: 'sales-order',
+    loadComponent: () =>
+      import('./components/sales-order-management/sales-order/sales-order.component').then(m => m.SalesOrderComponent)
   },
 
   // Catch-all route
