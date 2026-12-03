@@ -6,7 +6,7 @@
       <h4 class="page-title mb-1">
         <i class="bi bi-box2-fill me-2 text-black-50"></i>Products &amp; Catalog
       </h4>
-      <p class="page-subtitle mb-0">Manage finished goods, batch numbers, lot expiry dates, variant pricing, and stock levels</p>
+      <p class="page-subtitle mb-0">Manage finished goods, batch numbers, lot expiry dates, and stock levels</p>
     </div>
     <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
       <i class="bi bi-box2 me-1"></i> Add Product
@@ -167,6 +167,12 @@
               </button>
               <button
                 class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="Manage Pricing"
+                (click)="managePricing(p)">
+                <i class="bi bi-currency-exchange fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
                 aria-label="Edit Product"
                 (click)="openEditModal(p)">
                 <i class="bi bi-pencil-square fs-5"></i>
@@ -196,6 +202,9 @@
         </span>
         <span class="legend-item">
           <i class="bi bi-plus-circle text-secondary"></i> Add New Batch
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-currency-exchange text-secondary"></i> Manage Pricing
         </span>
         <span class="legend-item">
           <i class="bi bi-pencil-square text-secondary"></i> Edit Product
@@ -267,7 +276,7 @@
           </button>
         </div>
         <p class="modal-subtitle mb-0">
-          {{ isEditMode() ? 'Update catalog specifications, batch details, pricing, and stock settings.' : 'Enter product information, initial batch details, and pricing to register in the catalog.' }}
+          {{ isEditMode() ? 'Update catalog specifications, batch details, cost, and stock settings.' : 'Enter product information, initial batch details, cost, and stock to register in the catalog.' }}
         </p>
       </div>
 
@@ -505,44 +514,15 @@
             </div>
           </div>
 
-          <!-- Pricing & Stock Section Separator -->
+          <!-- Cost & Stock Section Separator -->
           <div class="col-12 pt-1">
             <h6 class="form-section-title mb-0">
-              <i class="bi bi-cash-coin me-2"></i>Pricing &amp; Stock Levels
+              <i class="bi bi-cash-coin me-2"></i>Cost &amp; Stock Levels
             </h6>
           </div>
 
-          <!-- Selling Price -->
-          <div class="col-md-3">
-            <label class="form-label form-label-sm">Selling Price (Rs.)</label>
-            <div class="input-group input-group-sm">
-              <span class="input-group-text"><i class="bi bi-tag"></i></span>
-              <input
-                type="number"
-                class="form-control form-control-sm"
-                step="0.50"
-                min="0"
-                [(ngModel)]="formData.sellingPrice"
-              />
-              <button
-                class="btn btn-outline theme-secondary input-group-btn"
-                type="button"
-                aria-label="Decrease"
-                (click)="adjustFormSellingPrice(-1, $event)">
-                <i class="bi bi-dash-circle"></i>
-              </button>
-              <button
-                class="btn btn-outline theme-secondary input-group-btn"
-                type="button"
-                aria-label="Increase"
-                (click)="adjustFormSellingPrice(1, $event)">
-                <i class="bi bi-plus-circle"></i>
-              </button>
-            </div>
-          </div>
-
           <!-- Cost Price -->
-          <div class="col-md-3">
+          <div class="col-md-4">
             <label class="form-label form-label-sm">Cost Price (Rs.)</label>
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-cash-stack"></i></span>
@@ -571,7 +551,7 @@
           </div>
 
           <!-- Current Stock -->
-          <div class="col-md-3">
+          <div class="col-md-4">
             <label class="form-label form-label-sm">Initial Stock (units)</label>
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-boxes"></i></span>
@@ -599,7 +579,7 @@
           </div>
 
           <!-- Reorder Level -->
-          <div class="col-md-3">
+          <div class="col-md-4">
             <label class="form-label form-label-sm">Reorder Level (units)</label>
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-bell"></i></span>
@@ -713,6 +693,9 @@
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveProductAndSetPrice()">
+          <i class="bi bi-currency-exchange"></i> Add Price
+        </button>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveProduct()">
           <i class="bi bi-check-circle"></i> Save
         </button>
@@ -744,7 +727,7 @@
           </button>
         </div>
         <p class="modal-subtitle mb-0">
-          Complete catalog overview, production batches, expiry dates, and variant pricing.
+          Complete catalog overview, production batches, expiry dates, and unit costs.
         </p>
       </div>
 
@@ -778,19 +761,10 @@
           </span>
         </div>
 
-        <!-- 4-Card Financials & Inventory Metric Strip -->
+        <!-- 3-Card Cost & Inventory Metric Strip -->
         <div class="row g-2 mb-2 flex-shrink-0">
-          <!-- Selling Price (shows range if variant across batches) -->
-          <div class="col-sm-6 col-md-3">
-            <div class="metric-card p-2 px-3 rounded-3 h-100">
-              <div class="metric-label text-muted small">Selling Price</div>
-              <div class="fw-bold text-black fs-5">{{ priceDisplay(vp) }}</div>
-              <div class="sub-text text-muted">Catalog / Variant Price</div>
-            </div>
-          </div>
-
           <!-- Unit Cost (shows range if variant across batches) -->
-          <div class="col-sm-6 col-md-3">
+          <div class="col-sm-6 col-md-4">
             <div class="metric-card p-2 px-3 rounded-3 h-100">
               <div class="metric-label text-muted small">Unit Cost</div>
               <div class="fw-bold text-black fs-5">{{ costDisplay(vp) }}</div>
@@ -799,7 +773,7 @@
           </div>
 
           <!-- Nearest Expiry Date -->
-          <div class="col-sm-6 col-md-3">
+          <div class="col-sm-6 col-md-4">
             <div class="metric-card p-2 px-3 rounded-3 h-100">
               <div class="metric-label text-muted small">Nearest Expiry</div>
               <div class="fw-bold text-black fs-5">
@@ -820,7 +794,7 @@
           </div>
 
           <!-- Total Stock -->
-          <div class="col-sm-6 col-md-3">
+          <div class="col-sm-6 col-md-4">
             <div class="metric-card p-2 px-3 rounded-3 h-100">
               <div class="metric-label text-muted small">Total Finished Stock</div>
               <div class="fw-bold text-black fs-5">{{ vp.currentStock | number }} <span class="fs-6 fw-normal text-muted">units</span></div>
@@ -873,7 +847,6 @@
                   <th scope="col">Mfg Date</th>
                   <th scope="col">Expiry Date</th>
                   <th scope="col" class="text-end">Unit Cost</th>
-                  <th scope="col" class="text-end">Selling Price</th>
                   <th scope="col" class="text-end">Quantity</th>
                   <th scope="col">Status</th>
                 </tr>
@@ -896,7 +869,6 @@
                     </div>
                   </td>
                   <td class="text-end fw-medium">{{ b.costPrice | currency:'Rs. ':'symbol':'1.2-2' }}</td>
-                  <td class="text-end fw-bold">{{ b.sellingPrice | currency:'Rs. ':'symbol':'1.2-2' }}</td>
                   <td class="text-end fw-bold" [class.text-danger]="b.quantity === 0">
                     {{ b.quantity | number }} units
                   </td>
@@ -907,7 +879,7 @@
                   </td>
                 </tr>
                 <tr *ngIf="allProductBatches().length === 0" class="empty-row">
-                  <td colspan="7" class="text-center py-3 text-muted">
+                  <td colspan="6" class="text-center py-3 text-muted">
                     No production batches recorded yet for this product.
                   </td>
                 </tr>
@@ -952,6 +924,9 @@
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="openAddBatchModal(vp)">
           <i class="bi bi-plus-circle"></i> Add Batch
         </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="managePricing(vp, true); closeViewModal()">
+          <i class="bi bi-currency-exchange"></i> Manage Pricing
+        </button>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="editFromView()">
           <i class="bi bi-pencil-square"></i> Edit
         </button>
@@ -983,7 +958,7 @@
           </button>
         </div>
         <p class="modal-subtitle mb-0">
-          Record a new batch with variant selling price, cost, and expiry date for {{ bp.name }} ({{ bp.sku }}).
+          Record a new batch with production cost and expiry date for {{ bp.name }} ({{ bp.sku }}).
         </p>
       </div>
 
@@ -1137,7 +1112,7 @@
           </div>
 
           <!-- Batch Quantity -->
-          <div class="col-12">
+          <div class="col-md-6">
             <label class="form-label form-label-sm">Batch Quantity (units)</label>
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-boxes"></i></span>
@@ -1192,40 +1167,14 @@
               </button>
             </div>
           </div>
-
-          <!-- Variant Selling Price -->
-          <div class="col-md-6">
-            <label class="form-label form-label-sm">Batch Selling Price (Rs.)</label>
-            <div class="input-group input-group-sm">
-              <span class="input-group-text"><i class="bi bi-tag"></i></span>
-              <input
-                type="number"
-                class="form-control form-control-sm"
-                step="0.50"
-                min="0"
-                [(ngModel)]="batchFormData.sellingPrice"
-              />
-              <button
-                class="btn btn-outline theme-secondary input-group-btn"
-                type="button"
-                aria-label="Decrease"
-                (click)="adjustBatchSelling(-0.5, $event)">
-                <i class="bi bi-dash-circle"></i>
-              </button>
-              <button
-                class="btn btn-outline theme-secondary input-group-btn"
-                type="button"
-                aria-label="Increase"
-                (click)="adjustBatchSelling(0.5, $event)">
-                <i class="bi bi-plus-circle"></i>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveBatchAndSetPrice()">
+          <i class="bi bi-currency-exchange"></i> Add Price
+        </button>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="saveNewBatch()">
           <i class="bi bi-check-circle"></i> Save Batch
         </button>

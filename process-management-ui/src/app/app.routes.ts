@@ -125,6 +125,11 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'product-pricing',
+        loadComponent: () =>
+          import('./components/product-item-management/product-pricing/product-pricing.component').then(m => m.ProductPricingComponent)
+      },
+      {
         path: 'private-label-products',
         loadComponent: () =>
           import('./components/product-item-management/private-label-product/private-label-product.component').then(m => m.PrivateLabelProductComponent)
