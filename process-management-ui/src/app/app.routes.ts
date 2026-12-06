@@ -145,6 +145,26 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'sales-payments',
+        loadComponent: () =>
+          import('./components/sales-order-management/order-payment/order-payment.component').then(m => m.OrderPaymentComponent)
+      },
+      {
+        path: 'sales-payment',
+        redirectTo: 'sales-payments',
+        pathMatch: 'full'
+      },
+      {
+        path: 'order-payments',
+        redirectTo: 'sales-payments',
+        pathMatch: 'full'
+      },
+      {
+        path: 'order-payment',
+        redirectTo: 'sales-payments',
+        pathMatch: 'full'
+      },
+      {
         path: '',
         redirectTo: 'dashboard',
         pathMatch: 'full'
@@ -237,6 +257,11 @@ export const routes: Routes = [
     path: 'sales-order',
     loadComponent: () =>
       import('./components/sales-order-management/sales-order/sales-order.component').then(m => m.SalesOrderComponent)
+  },
+  {
+    path: 'sales-payment',
+    loadComponent: () =>
+      import('./components/sales-order-management/order-payment/order-payment.component').then(m => m.OrderPaymentComponent)
   },
 
   // Catch-all route

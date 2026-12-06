@@ -1,0 +1,692 @@
+<div class="order-payment-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-wallet-fill me-2 text-black-50"></i>Order Payments
+      </h4>
+      <p class="page-subtitle mb-0">Record customer receipts, track payment methods and bank clearing, and monitor sales order balances</p>
+    </div>
+    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+      <i class="bi bi-wallet2 me-1"></i> Record Payment
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <!-- Search Input -->
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true">
+        <i class="bi bi-search"></i>
+      </span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        placeholder="Search by receipt number, SO number, customer, or cheque/reference…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button
+        *ngIf="searchQuery()"
+        type="button"
+        class="btn btn-link btn-sm search-clear-btn"
+        (click)="onSearch('')"
+        title="Clear search">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <!-- Sales Order Filter Dropdown (Shows Live Remaining Balance) -->
+    <div class="so-filter">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="soFilter()"
+        (ngModelChange)="setSoFilter($event)">
+        <option value="All">All Sales Orders</option>
+        <option *ngFor="let so of salesOrdersCatalog()" [value]="so.soNumber">{{ soOptionLabel(so) }}</option>
+      </select>
+    </div>
+
+    <!-- Payment Method Filter Dropdown -->
+    <div class="method-filter">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="methodFilter()"
+        (ngModelChange)="setMethodFilter($event)">
+        <option value="All">All Payment Methods</option>
+        <option *ngFor="let m of paymentMethods" [value]="m">{{ m }}</option>
+      </select>
+    </div>
+
+    <!-- Status Filter Buttons -->
+    <div class="btn-group status-filter" role="group" aria-label="Payment status filter">
+      <button
+        *ngFor="let s of statusFilters"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === s"
+        (click)="setStatusFilter(s)"
+      >{{ s }}</button>
+    </div>
+  </div>
+
+  <!-- Order Payments Table -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+      <table class="table table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 50px;">#</th>
+            <th scope="col">Receipt No.</th>
+            <th scope="col">Sales Order</th>
+            <th scope="col">Payment Method</th>
+            <th scope="col">Amount Received</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Empty State -->
+          <tr *ngIf="filteredPayments().length === 0">
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No order payments found matching your criteria.
+            </td>
+          </tr>
+
+          <!-- Payment Rows -->
+          <tr *ngFor="let p of paginatedPayments(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <!-- Receipt Number & Date -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="avatar">
+                  <i class="bi bi-wallet2"></i>
+                </div>
+                <div class="d-flex flex-column name-wrap">
+                  <span class="fw-semibold text-black">{{ p.receiptNumber }}</span>
+                  <span class="sub-text text-muted">
+                    Received {{ p.paymentDate | date:'dd MMM yyyy' }}
+                    <ng-container *ngIf="installmentLabel(p) as inst"> · {{ inst }}</ng-container>
+                  </span>
+                </div>
+              </div>
+            </td>
+
+            <!-- SO Number & Customer -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="fw-semibold text-black">{{ p.soNumber }}</span>
+                <span class="sub-text text-muted ellipsis-text" [title]="p.customerName + ' (' + p.customerCode + ')'">
+                  {{ p.customerName }} · {{ p.customerCode }}
+                </span>
+              </div>
+            </td>
+
+            <!-- Payment Method & Reference -->
+            <td>
+              <div class="d-flex flex-column align-items-start name-wrap gap-1">
+                <span class="method-chip">
+                  <i class="bi me-1" [ngClass]="methodIcon(p.paymentMethod)"></i>{{ p.paymentMethod }}
+                </span>
+                <span class="sub-text text-muted ellipsis-text" [title]="p.referenceNumber + ' · ' + p.bankOrAccount">
+                  {{ p.referenceNumber }} · {{ p.bankOrAccount }}
+                </span>
+              </div>
+            </td>
+
+            <!-- Amount Received & SO Balance -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="fw-bold text-black">{{ p.amount | currency:'Rs. ':'symbol':'1.2-2' }}</span>
+                <span class="sub-text text-muted">
+                  SO Bal: {{ soRemainingBalance(p.soNumber) | currency:'Rs. ':'symbol':'1.2-2' }}
+                </span>
+              </div>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span class="pay-status-badge" [ngClass]="statusBadgeClass(p.status)">
+                <i class="bi"
+                   [class.bi-check-circle-fill]="p.status === 'Completed'"
+                   [class.bi-hourglass-split]="p.status === 'Pending Clearing'"
+                   [class.bi-slash-circle]="p.status === 'Voided'"></i>
+                {{ p.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center">
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="View Receipt & SO Ledger"
+                (click)="openViewModal(p)">
+                <i class="bi bi-eye fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="Mark Payment Cleared"
+                [disabled]="!canClear(p)"
+                (click)="markAsCleared(p)">
+                <i class="bi bi-check2-circle fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary action-btn"
+                aria-label="Edit Payment"
+                [disabled]="!canEdit(p)"
+                (click)="openEditModal(p)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-danger action-btn"
+                aria-label="Delete Payment"
+                [disabled]="!canDelete(p)"
+                (click)="deletePayment(p)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredPayments().length }} payments
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item">
+          <i class="bi bi-eye text-secondary"></i> View Receipt &amp; SO Ledger
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-check2-circle text-secondary"></i> Mark Payment Cleared
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-pencil-square text-secondary"></i> Edit Payment
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-trash3 text-danger"></i> Delete Payment
+        </span>
+      </div>
+
+      <nav aria-label="Order payments pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() - 1)"
+              [disabled]="currentPage() === 1"
+              aria-label="Previous">
+              Previous
+            </button>
+          </li>
+
+          <li
+            *ngFor="let page of pageNumbers()"
+            class="page-item"
+            [class.active]="currentPage() === page">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(page)">
+              {{ page }}
+            </button>
+          </li>
+
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() + 1)"
+              [disabled]="currentPage() === totalPages()"
+              aria-label="Next">
+              Next
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</div>
+
+<!-- Record / Edit Order Payment Modal (Window-Responsive) -->
+<div class="modal fade show d-block op-record-modal" data-bs-theme="light" tabindex="-1" *ngIf="showModal()" (click)="closeModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog op-record-modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 px-4 d-block flex-shrink-0 op-modal-header">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-wallet-fill me-2 text-black-50"></i>
+            {{ isEditMode() ? 'Edit Order Payment' : 'Record Order Payment' }}
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          {{ isEditMode() ? 'Update customer payment method, reference details, or settlement status.' : 'Select a sales order and record a full or partial customer payment receipt.' }}
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-3 op-record-modal-body">
+        <!-- Sales Order Financial Summary Box -->
+        <div class="so-summary-box rounded-3 mb-3 d-flex align-items-center justify-content-between flex-wrap gap-3" *ngIf="formSelectedSo() as sso">
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <div class="avatar">
+              <i class="bi bi-clipboard-check"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="fw-semibold text-black small text-truncate">{{ sso.soNumber }} · {{ sso.customerName }} ({{ sso.customerCode }})</div>
+              <div class="sub-text text-muted text-truncate">Ordered {{ sso.orderDate | date:'dd MMM yyyy' }} · Terms: {{ sso.paymentTerms }}</div>
+            </div>
+          </div>
+          <div class="d-flex gap-4 text-end flex-wrap">
+            <div>
+              <div class="summary-label">Order Total</div>
+              <div class="fw-bold text-black">{{ sso.totalAmount | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            </div>
+            <div>
+              <div class="summary-label">Already Paid</div>
+              <div class="fw-bold text-black">{{ soPaidTotal(sso.soNumber, formEditingExcludeId()) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            </div>
+            <div>
+              <div class="summary-label">Balance Due</div>
+              <div class="fw-bold text-black">{{ formMaxReceivable() | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="op-form-grid">
+          <!-- Receipt Number -->
+          <div class="field-span-4">
+            <label class="form-label form-label-sm">Receipt No.</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-hash"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm text-uppercase"
+                [(ngModel)]="formData.receiptNumber"
+              />
+            </div>
+          </div>
+
+          <!-- Sales Order Select -->
+          <div class="field-span-8">
+            <label class="form-label form-label-sm">Sales Order</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-clipboard-check"></i></span>
+              <select
+                class="form-select form-select-sm"
+                [(ngModel)]="formData.soNumber"
+                (ngModelChange)="onSoChange($event)">
+                <option
+                  *ngFor="let so of salesOrdersCatalog()"
+                  [value]="so.soNumber"
+                  [disabled]="!isEditMode() && soRemainingBalance(so.soNumber) <= 0">{{ soOptionLabel(so, formEditingExcludeId()) }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Payment Date -->
+          <div class="field-span-4">
+            <label class="form-label form-label-sm">Payment Date</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
+              <input
+                type="date"
+                class="form-control form-control-sm"
+                [(ngModel)]="formData.paymentDate"
+              />
+            </div>
+          </div>
+
+          <!-- Payment Method -->
+          <div class="field-span-4">
+            <label class="form-label form-label-sm">Payment Method</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-wallet2"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.paymentMethod">
+                <option *ngFor="let m of paymentMethods" [value]="m">{{ m }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Reference / Cheque / Transaction Number -->
+          <div class="field-span-4">
+            <label class="form-label form-label-sm">{{ referenceLabel(formData.paymentMethod) }}</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-receipt"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                [placeholder]="referencePlaceholder(formData.paymentMethod)"
+                [(ngModel)]="formData.referenceNumber"
+              />
+            </div>
+          </div>
+
+          <!-- Bank / Account Name -->
+          <div class="field-span-6">
+            <label class="form-label form-label-sm">Deposit Bank / Account</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-bank2"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="e.g. Commercial Bank Corporate, POS Terminal"
+                [(ngModel)]="formData.bankOrAccount"
+              />
+            </div>
+          </div>
+
+          <!-- Amount Received -->
+          <div class="field-span-6">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+              <label class="form-label form-label-sm">Amount Received (Rs.)</label>
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 text-decoration-none balance-fill-btn"
+                *ngIf="formMaxReceivable() > 0"
+                (click)="fillFullBalance()">
+                Receive Full Balance ({{ formMaxReceivable() | currency:'Rs. ':'symbol':'1.2-2' }})
+              </button>
+            </div>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text fw-semibold">Rs.</span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                step="0.01"
+                min="0"
+                [max]="formMaxReceivable()"
+                [(ngModel)]="formData.amount"
+              />
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Decrease"
+                (click)="adjustAmount(-10, $event)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Increase"
+                (click)="adjustAmount(10, $event)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Notes / Remarks -->
+          <div class="field-span-12">
+            <label class="form-label form-label-sm">Notes / Remarks</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Installment details, invoice reference, or cheque clearing instructions"
+                [(ngModel)]="formData.notes"
+              />
+            </div>
+          </div>
+
+          <!-- Payment Status -->
+          <div class="field-span-12 op-status-section">
+            <label class="form-label form-label-sm d-block">Payment Status</label>
+            <div class="d-flex align-items-center gap-4 pt-1 flex-wrap">
+              <div class="form-check form-check-inline mb-0">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="orderPayStatus"
+                  id="statusOrderPayCompleted"
+                  value="Completed"
+                  [(ngModel)]="formData.status"
+                />
+                <label class="form-check-label" for="statusOrderPayCompleted">Completed</label>
+              </div>
+              <div class="form-check form-check-inline mb-0">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="orderPayStatus"
+                  id="statusOrderPayPending"
+                  value="Pending Clearing"
+                  [(ngModel)]="formData.status"
+                />
+                <label class="form-check-label" for="statusOrderPayPending">Pending Clearing</label>
+              </div>
+              <div class="form-check form-check-inline mb-0" *ngIf="isEditMode()">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="orderPayStatus"
+                  id="statusOrderPayVoided"
+                  value="Voided"
+                  [(ngModel)]="formData.status"
+                />
+                <label class="form-check-label" for="statusOrderPayVoided">Voided</label>
+              </div>
+            </div>
+            <p class="modal-field-desc mt-1 mb-0">
+              {{ formData.status === 'Completed'
+                ? 'Completed receipts are settled and deducted from the customer sales order balance.'
+                : formData.status === 'Pending Clearing'
+                  ? 'Pending Clearing is used for customer cheques or transfers awaiting bank confirmation.'
+                  : 'Voided receipts are cancelled and excluded from the sales order paid total.' }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 gap-2 flex-shrink-0 op-modal-footer">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="savePayment()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showModal()" (click)="closeModal()"></div>
+
+<!-- View Order Payment & Sales Order Ledger Modal (Window-Responsive) -->
+<div class="modal fade show d-block op-window-modal" data-bs-theme="light" tabindex="-1" *ngIf="showViewModal() && viewingPayment() as vp" (click)="closeViewModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog op-window-modal-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 px-4 d-block flex-shrink-0 op-modal-header">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-wallet-fill me-2 text-black-50"></i>
+            Order Payment Receipt &amp; SO Ledger
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeViewModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          Receipt details for {{ vp.receiptNumber }} and complete customer payment history for {{ vp.soNumber }}.
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-2 op-form-modal-body" [class.pb-3]="!canClear(vp) && soRemainingBalance(vp.soNumber) <= 0">
+        <!-- Receipt & SO Summary Box -->
+        <div class="so-summary-box rounded-3 mb-2 d-flex align-items-center justify-content-between flex-wrap gap-3 flex-shrink-0">
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <div class="avatar">
+              <i class="bi bi-wallet2"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="fw-semibold text-black small text-truncate">
+                {{ vp.receiptNumber }} · {{ vp.soNumber }} — {{ vp.customerName }} ({{ vp.customerCode }})
+              </div>
+              <div class="sub-text text-muted text-truncate">
+                {{ vp.paymentMethod }} ({{ vp.referenceNumber }}) · {{ vp.bankOrAccount }} · Received {{ vp.paymentDate | date:'dd MMM yyyy' }}
+              </div>
+              <div *ngIf="vp.notes" class="sub-text text-muted mt-1 text-truncate">
+                <i class="bi bi-chat-left-text me-1"></i>{{ vp.notes }}
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-4 text-end flex-wrap" *ngIf="getSoRef(vp.soNumber) as vso">
+            <div>
+              <div class="summary-label">Order Total</div>
+              <div class="fw-bold text-black">{{ vso.totalAmount | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            </div>
+            <div>
+              <div class="summary-label">Total Received</div>
+              <div class="fw-bold text-black">{{ soPaidTotal(vp.soNumber) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            </div>
+            <div>
+              <div class="summary-label">Balance Due</div>
+              <div class="fw-bold text-black">{{ soRemainingBalance(vp.soNumber) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
+            </div>
+            <span class="pay-status-badge" [ngClass]="statusBadgeClass(vp.status)">{{ vp.status }}</span>
+          </div>
+        </div>
+
+        <!-- Sales Order Payment History (Installment Ledger) Table -->
+        <div class="op-items-section">
+          <h6 class="form-section-title mb-1 flex-shrink-0">
+            <i class="bi bi-clock-history me-2"></i>Payment Installments for {{ vp.soNumber }}
+          </h6>
+          <div class="op-items-wrap op-items-wrap-fill" data-bs-theme="light">
+            <div
+              class="op-items-body"
+              [appAutoPageSize]="ledgerPageSize"
+              [autoPageSizeCurrentPage]="ledgerPage"
+              [autoPageSizeRowHeight]="46">
+              <table class="table table-striped align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 14%;">Receipt No.</th>
+                    <th scope="col" style="width: 13%;">Date</th>
+                    <th scope="col" style="width: 16%;">Method</th>
+                    <th scope="col" style="width: 21%;">Reference / Account</th>
+                    <th scope="col" style="width: 14%;">Remarks</th>
+                    <th scope="col" class="text-end" style="width: 11%;">Amount</th>
+                    <th scope="col" style="width: 11%;">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of pagedSoPaymentHistory()" [class.table-active]="item.id === vp.id">
+                    <td>
+                      <span class="code-badge">{{ item.receiptNumber }}</span>
+                      <div class="sub-text text-muted mt-1" *ngIf="installmentLabel(item) as inst">{{ inst }}</div>
+                    </td>
+                    <td>{{ item.paymentDate | date:'dd MMM yyyy' }}</td>
+                    <td>
+                      <span class="method-chip">
+                        <i class="bi me-1" [ngClass]="methodIcon(item.paymentMethod)"></i>{{ item.paymentMethod }}
+                      </span>
+                    </td>
+                    <td class="text-truncate">
+                      <div class="fw-medium text-black text-truncate" [title]="item.referenceNumber">{{ item.referenceNumber }}</div>
+                      <div class="sub-text text-muted text-truncate" [title]="item.bankOrAccount">{{ item.bankOrAccount }}</div>
+                    </td>
+                    <td class="text-truncate">
+                      <span class="text-muted small text-truncate d-block" [title]="item.notes || ''">{{ item.notes || '—' }}</span>
+                    </td>
+                    <td class="text-end fw-bold">{{ item.amount | currency:'Rs. ':'symbol':'1.2-2' }}</td>
+                    <td>
+                      <span class="pay-status-badge" [ngClass]="statusBadgeClass(item.status)">{{ item.status }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="op-items-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <span class="text-black-50 small">
+                Showing {{ ledgerShowingFrom() }} to {{ ledgerShowingTo() }} of {{ soPaymentHistory().length }} {{ soPaymentHistory().length === 1 ? 'receipt' : 'receipts' }}
+              </span>
+              <div class="d-flex align-items-center gap-3">
+                <div>
+                  <span class="text-muted small me-2">Total Received on {{ vp.soNumber }}:</span>
+                  <span class="fw-bold text-black fs-6">{{ soPaidTotal(vp.soNumber) | currency:'Rs. ':'symbol':'1.2-2' }}</span>
+                </div>
+                <nav aria-label="Payment ledger pagination" *ngIf="ledgerTotalPages() > 1">
+                  <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+                    <li class="page-item" [class.disabled]="ledgerPage() === 1">
+                      <button
+                        type="button"
+                        class="page-link"
+                        (click)="goToLedgerPage(ledgerPage() - 1)"
+                        [disabled]="ledgerPage() === 1"
+                        aria-label="Previous">
+                        Previous
+                      </button>
+                    </li>
+                    <li
+                      *ngFor="let p of ledgerPageNumbers()"
+                      class="page-item"
+                      [class.active]="ledgerPage() === p">
+                      <button type="button" class="page-link" (click)="goToLedgerPage(p)">{{ p }}</button>
+                    </li>
+                    <li class="page-item" [class.disabled]="ledgerPage() === ledgerTotalPages()">
+                      <button
+                        type="button"
+                        class="page-link"
+                        (click)="goToLedgerPage(ledgerPage() + 1)"
+                        [disabled]="ledgerPage() === ledgerTotalPages()"
+                        aria-label="Next">
+                        Next
+                      </button>
+                    </li>
+                  </ul>
+                </nav>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 gap-2 flex-shrink-0 op-modal-footer" *ngIf="canClear(vp) || soRemainingBalance(vp.soNumber) > 0">
+        <button
+          *ngIf="canClear(vp)"
+          type="button"
+          class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide"
+          (click)="markAsCleared(vp)">
+          <i class="bi bi-check2-circle"></i> Mark Cleared
+        </button>
+        <button
+          *ngIf="soRemainingBalance(vp.soNumber) > 0"
+          type="button"
+          class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide"
+          (click)="recordNextInstallment(vp.soNumber)">
+          <i class="bi bi-plus-circle"></i> Record Next Installment
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showViewModal()" (click)="closeViewModal()"></div>
