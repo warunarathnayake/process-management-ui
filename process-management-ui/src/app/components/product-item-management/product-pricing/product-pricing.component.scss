@@ -443,3 +443,30 @@
     }
   }
 }
+
+// ── Price History Modal ──────────────────────────────────────────────────────
+.history-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+  background: $bg-surface-subtle;
+}
+.history-stat-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: $dark-muted; }
+.history-stat-value { font-size: 1rem; font-weight: 700; color: $dark-primary; }
+.history-table-wrap { border: 1px solid $border-color; border-radius: 8px; }
+.history-table {
+  font-size: 0.8125rem;
+  th { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: $dark-muted; white-space: nowrap; }
+  td { white-space: nowrap; }
+  tr.history-current td { background: rgba(0, 0, 0, 0.03); }
+  tbody tr:last-child td { border-bottom: 0; }
+}
+.history-action { font-weight: 600; color: $dark-primary; }
+.history-current-tag { margin-left: 0.4rem; font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 4px; background: #111827; color: #fff; }
+.history-status { cursor: default; &:hover { opacity: 1; } }
+.change-up { color: #15803d; font-weight: 600; }
+.change-down { color: #dc2626; font-weight: 600; }
+
