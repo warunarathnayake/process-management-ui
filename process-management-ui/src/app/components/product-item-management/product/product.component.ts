@@ -1,6 +1,7 @@
-import { Component, signal, computed } from '@angular/core';
+import { Component, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 
 export type ExpiryMode = 'years' | 'exact';
@@ -12,7 +13,6 @@ export interface ProductBatch {
   expiryDate: string;
   quantity: number;
   costPrice: number;
-  sellingPrice: number;
   status: 'Active' | 'Depleted' | 'Expired';
 }
 
@@ -24,7 +24,6 @@ export interface Product {
   category: string;
   unit: string;
   batches: ProductBatch[];
-  sellingPrice: number;
   costPrice: number;
   currentStock: number;
   minStock: number;
@@ -45,7 +44,6 @@ export interface ProductFormData {
   expiryMode: ExpiryMode;
   expiryYears: number;
   expiryDate: string;
-  sellingPrice: number | null;
   costPrice: number | null;
   currentStock: number | null;
   minStock: number | null;
@@ -62,7 +60,6 @@ export interface BatchFormData {
   expiryDate: string;
   quantity: number | null;
   costPrice: number | null;
-  sellingPrice: number | null;
 }
 
 export type ExpiryStatus = 'expired' | 'soon' | 'ok';
@@ -76,6 +73,7 @@ export type ExpiryStatus = 'expired' | 'soon' | 'ok';
 })
 export class ProductComponent {
 
+  private router = inject(Router);
   readonly expiryWarningDays = 90;
 
   // ── Categories & Units Catalogues ──────────────────────────────────────────
@@ -145,7 +143,6 @@ export class ProductComponent {
       barcode: '8934001001',
       category: 'Facial Skincare',
       unit: 'Bottle (100ml)',
-      sellingPrice: 24.00,
       costPrice: 6.20,
       currentStock: 350,
       minStock: 60,
@@ -154,8 +151,8 @@ export class ProductComponent {
       description: 'Refreshing organic rose damascena toner with glycerin and aloe vera.',
       createdAt: '2026-01-10',
       batches: [
-        { id: 101, batchNumber: 'BAT-2026-001', mfgDate: '2026-01-10', expiryDate: '2027-07-10', quantity: 200, costPrice: 6.20, sellingPrice: 24.00, status: 'Active' },
-        { id: 102, batchNumber: 'BAT-2026-014', mfgDate: '2026-02-15', expiryDate: '2027-08-15', quantity: 150, costPrice: 6.50, sellingPrice: 25.00, status: 'Active' }
+        { id: 101, batchNumber: 'BAT-2026-001', mfgDate: '2026-01-10', expiryDate: '2027-07-10', quantity: 200, costPrice: 6.20, status: 'Active' },
+        { id: 102, batchNumber: 'BAT-2026-014', mfgDate: '2026-02-15', expiryDate: '2027-08-15', quantity: 150, costPrice: 6.50, status: 'Active' }
       ]
     },
     {
@@ -165,7 +162,6 @@ export class ProductComponent {
       barcode: '8934001002',
       category: 'Facial Skincare',
       unit: 'Dropper Bottle (30ml)',
-      sellingPrice: 28.50,
       costPrice: 7.10,
       currentStock: 420,
       minStock: 80,
@@ -174,7 +170,7 @@ export class ProductComponent {
       description: 'Blemish and sebum control formula with high-purity Vitamin B3 and zinc PCA.',
       createdAt: '2026-01-12',
       batches: [
-        { id: 103, batchNumber: 'BAT-2026-002', mfgDate: '2026-01-12', expiryDate: '2027-06-12', quantity: 420, costPrice: 7.10, sellingPrice: 28.50, status: 'Active' }
+        { id: 103, batchNumber: 'BAT-2026-002', mfgDate: '2026-01-12', expiryDate: '2027-06-12', quantity: 420, costPrice: 7.10, status: 'Active' }
       ]
     },
     {
@@ -184,7 +180,6 @@ export class ProductComponent {
       barcode: '8934001003',
       category: 'Facial Skincare',
       unit: 'Jar (50g)',
-      sellingPrice: 34.00,
       costPrice: 8.90,
       currentStock: 180,
       minStock: 50,
@@ -192,7 +187,7 @@ export class ProductComponent {
       description: 'Ultra-repairing lipid moisturizer with 3 essential skin-identical ceramides.',
       createdAt: '2026-01-15',
       batches: [
-        { id: 104, batchNumber: 'BAT-2026-003', mfgDate: '2026-01-15', expiryDate: '2027-09-15', quantity: 180, costPrice: 8.90, sellingPrice: 34.00, status: 'Active' }
+        { id: 104, batchNumber: 'BAT-2026-003', mfgDate: '2026-01-15', expiryDate: '2027-09-15', quantity: 180, costPrice: 8.90, status: 'Active' }
       ]
     },
     {
@@ -202,7 +197,6 @@ export class ProductComponent {
       barcode: '8934002001',
       category: 'Body Care',
       unit: 'Tub (200ml)',
-      sellingPrice: 22.00,
       costPrice: 5.40,
       currentStock: 260,
       minStock: 45,
@@ -211,7 +205,7 @@ export class ProductComponent {
       description: 'Rich, non-greasy body moisturizer whipped with Ghanaian unrefined shea butter.',
       createdAt: '2026-01-18',
       batches: [
-        { id: 105, batchNumber: 'BAT-2026-004', mfgDate: '2026-01-18', expiryDate: '2027-05-18', quantity: 260, costPrice: 5.40, sellingPrice: 22.00, status: 'Active' }
+        { id: 105, batchNumber: 'BAT-2026-004', mfgDate: '2026-01-18', expiryDate: '2027-05-18', quantity: 260, costPrice: 5.40, status: 'Active' }
       ]
     },
     {
@@ -221,7 +215,6 @@ export class ProductComponent {
       barcode: '8934002002',
       category: 'Body Care',
       unit: 'Jar (200ml)',
-      sellingPrice: 19.50,
       costPrice: 4.80,
       currentStock: 140,
       minStock: 40,
@@ -229,7 +222,7 @@ export class ProductComponent {
       description: 'Mineral-rich detoxifying body polish infused with sweet almond oil and rosemary.',
       createdAt: '2026-01-22',
       batches: [
-        { id: 106, batchNumber: 'BAT-2026-005', mfgDate: '2026-01-22', expiryDate: '2026-12-22', quantity: 140, costPrice: 4.80, sellingPrice: 19.50, status: 'Active' }
+        { id: 106, batchNumber: 'BAT-2026-005', mfgDate: '2026-01-22', expiryDate: '2026-12-22', quantity: 140, costPrice: 4.80, status: 'Active' }
       ]
     },
     {
@@ -239,7 +232,6 @@ export class ProductComponent {
       barcode: '8934003001',
       category: 'Hair Care',
       unit: 'Jar (200ml)',
-      sellingPrice: 26.00,
       costPrice: 6.80,
       currentStock: 95,
       minStock: 30,
@@ -248,7 +240,7 @@ export class ProductComponent {
       description: 'Intense deep conditioner for damaged cuticles with hydrolyzed vegetable keratin.',
       createdAt: '2026-01-25',
       batches: [
-        { id: 107, batchNumber: 'BAT-2026-006', mfgDate: '2026-01-25', expiryDate: '2027-01-25', quantity: 95, costPrice: 6.80, sellingPrice: 26.00, status: 'Active' }
+        { id: 107, batchNumber: 'BAT-2026-006', mfgDate: '2026-01-25', expiryDate: '2027-01-25', quantity: 95, costPrice: 6.80, status: 'Active' }
       ]
     },
     {
@@ -258,7 +250,6 @@ export class ProductComponent {
       barcode: '8934003002',
       category: 'Hair Care',
       unit: 'Dropper Bottle (50ml)',
-      sellingPrice: 21.00,
       costPrice: 5.20,
       currentStock: 210,
       minStock: 50,
@@ -266,7 +257,7 @@ export class ProductComponent {
       description: 'Cold-pressed Moroccan argan oil infused with rosemary essential oil for hair density.',
       createdAt: '2026-01-28',
       batches: [
-        { id: 108, batchNumber: 'BAT-2026-007', mfgDate: '2026-01-28', expiryDate: '2027-07-28', quantity: 210, costPrice: 5.20, sellingPrice: 21.00, status: 'Active' }
+        { id: 108, batchNumber: 'BAT-2026-007', mfgDate: '2026-01-28', expiryDate: '2027-07-28', quantity: 210, costPrice: 5.20, status: 'Active' }
       ]
     },
     {
@@ -276,7 +267,6 @@ export class ProductComponent {
       barcode: '8934004001',
       category: 'Lip Care',
       unit: 'Pot (15g)',
-      sellingPrice: 14.50,
       costPrice: 3.20,
       currentStock: 25,
       minStock: 40,
@@ -284,7 +274,7 @@ export class ProductComponent {
       description: 'Berry-scented lip treatment with plumping tripeptides and murumuru butter.',
       createdAt: '2026-02-02',
       batches: [
-        { id: 109, batchNumber: 'BAT-2025-088', mfgDate: '2025-05-10', expiryDate: '2026-05-10', quantity: 25, costPrice: 3.20, sellingPrice: 14.50, status: 'Active' }
+        { id: 109, batchNumber: 'BAT-2025-088', mfgDate: '2025-05-10', expiryDate: '2026-05-10', quantity: 25, costPrice: 3.20, status: 'Active' }
       ]
     },
     {
@@ -294,7 +284,6 @@ export class ProductComponent {
       barcode: '8934005001',
       category: 'Color Cosmetics',
       unit: 'Pump Bottle (30ml)',
-      sellingPrice: 38.00,
       costPrice: 9.50,
       currentStock: 175,
       minStock: 50,
@@ -302,8 +291,8 @@ export class ProductComponent {
       description: 'Breathable medium-to-full buildable coverage with oil-absorbing mineral silica.',
       createdAt: '2026-02-05',
       batches: [
-        { id: 110, batchNumber: 'BAT-2026-009', mfgDate: '2026-02-05', expiryDate: '2027-08-05', quantity: 100, costPrice: 9.50, sellingPrice: 38.00, status: 'Active' },
-        { id: 111, batchNumber: 'BAT-2026-018', mfgDate: '2026-03-01', expiryDate: '2027-09-01', quantity: 75, costPrice: 10.00, sellingPrice: 39.50, status: 'Active' }
+        { id: 110, batchNumber: 'BAT-2026-009', mfgDate: '2026-02-05', expiryDate: '2027-08-05', quantity: 100, costPrice: 9.50, status: 'Active' },
+        { id: 111, batchNumber: 'BAT-2026-018', mfgDate: '2026-03-01', expiryDate: '2027-09-01', quantity: 75, costPrice: 10.00, status: 'Active' }
       ]
     },
     {
@@ -313,7 +302,6 @@ export class ProductComponent {
       barcode: '8934006001',
       category: 'Fragrances',
       unit: 'Bottle (50ml)',
-      sellingPrice: 65.00,
       costPrice: 16.00,
       currentStock: 85,
       minStock: 25,
@@ -322,7 +310,7 @@ export class ProductComponent {
       description: 'Artisanal perfume blend featuring sambac jasmine, smoked oud, and amber woods.',
       createdAt: '2026-02-10',
       batches: [
-        { id: 112, batchNumber: 'BAT-2026-010', mfgDate: '2026-02-10', expiryDate: '2029-02-10', quantity: 85, costPrice: 16.00, sellingPrice: 65.00, status: 'Active' }
+        { id: 112, batchNumber: 'BAT-2026-010', mfgDate: '2026-02-10', expiryDate: '2029-02-10', quantity: 85, costPrice: 16.00, status: 'Active' }
       ]
     },
     {
@@ -332,7 +320,6 @@ export class ProductComponent {
       barcode: '8934007001',
       category: 'Sun Care',
       unit: 'Tube (50ml)',
-      sellingPrice: 29.00,
       costPrice: 7.40,
       currentStock: 0,
       minStock: 50,
@@ -340,7 +327,7 @@ export class ProductComponent {
       description: 'Broad-spectrum non-nano zinc oxide sunscreen with zero white cast.',
       createdAt: '2026-02-14',
       batches: [
-        { id: 113, batchNumber: 'BAT-2025-072', mfgDate: '2025-02-14', expiryDate: '2026-02-14', quantity: 0, costPrice: 7.40, sellingPrice: 29.00, status: 'Expired' }
+        { id: 113, batchNumber: 'BAT-2025-072', mfgDate: '2025-02-14', expiryDate: '2026-02-14', quantity: 0, costPrice: 7.40, status: 'Expired' }
       ]
     },
     {
@@ -350,7 +337,6 @@ export class ProductComponent {
       barcode: '8934008001',
       category: "Men's Grooming",
       unit: 'Bottle (30ml)',
-      sellingPrice: 18.50,
       costPrice: 4.60,
       currentStock: 110,
       minStock: 30,
@@ -359,7 +345,7 @@ export class ProductComponent {
       description: 'Fast-absorbing jojoba and grapeseed beard oil with natural Mysore sandalwood notes.',
       createdAt: '2026-02-18',
       batches: [
-        { id: 114, batchNumber: 'BAT-2026-012', mfgDate: '2026-02-18', expiryDate: '2027-08-18', quantity: 110, costPrice: 4.60, sellingPrice: 18.50, status: 'Active' }
+        { id: 114, batchNumber: 'BAT-2026-012', mfgDate: '2026-02-18', expiryDate: '2027-08-18', quantity: 110, costPrice: 4.60, status: 'Active' }
       ]
     },
     {
@@ -369,7 +355,6 @@ export class ProductComponent {
       barcode: '8934009001',
       category: 'Baby & Kids Care',
       unit: 'Pump Bottle (250ml)',
-      sellingPrice: 16.00,
       costPrice: 3.90,
       currentStock: 90,
       minStock: 25,
@@ -377,7 +362,7 @@ export class ProductComponent {
       description: 'Tear-free sulfate-free 2-in-1 cleanser formulated for sensitive infant skin.',
       createdAt: '2026-02-22',
       batches: [
-        { id: 115, batchNumber: 'BAT-2026-013', mfgDate: '2026-02-22', expiryDate: '2027-08-22', quantity: 90, costPrice: 3.90, sellingPrice: 16.00, status: 'Active' }
+        { id: 115, batchNumber: 'BAT-2026-013', mfgDate: '2026-02-22', expiryDate: '2027-08-22', quantity: 90, costPrice: 3.90, status: 'Active' }
       ]
     },
     {
@@ -387,7 +372,6 @@ export class ProductComponent {
       barcode: '8934010001',
       category: 'Bath & Spa',
       unit: 'Pouch (500g)',
-      sellingPrice: 17.50,
       costPrice: 4.10,
       currentStock: 130,
       minStock: 35,
@@ -395,7 +379,7 @@ export class ProductComponent {
       description: 'Pure Epsom and Dead Sea bath crystals scented with lavender and eucalyptus oil.',
       createdAt: '2026-02-26',
       batches: [
-        { id: 116, batchNumber: 'BAT-2026-015', mfgDate: '2026-02-26', expiryDate: '2028-02-26', quantity: 130, costPrice: 4.10, sellingPrice: 17.50, status: 'Active' }
+        { id: 116, batchNumber: 'BAT-2026-015', mfgDate: '2026-02-26', expiryDate: '2028-02-26', quantity: 130, costPrice: 4.10, status: 'Active' }
       ]
     },
     {
@@ -405,7 +389,6 @@ export class ProductComponent {
       barcode: '8934011001',
       category: 'Gift Sets & Bundles',
       unit: 'Box (set)',
-      sellingPrice: 58.00,
       costPrice: 18.50,
       currentStock: 45,
       minStock: 20,
@@ -413,7 +396,7 @@ export class ProductComponent {
       description: 'Deluxe presentation box containing cleanser, toner, facial oil, and satin headband.',
       createdAt: '2026-03-01',
       batches: [
-        { id: 117, batchNumber: 'BAT-2026-016', mfgDate: '2026-03-01', expiryDate: '2027-03-01', quantity: 45, costPrice: 18.50, sellingPrice: 58.00, status: 'Active' }
+        { id: 117, batchNumber: 'BAT-2026-016', mfgDate: '2026-03-01', expiryDate: '2027-03-01', quantity: 45, costPrice: 18.50, status: 'Active' }
       ]
     }
   ]);
@@ -553,7 +536,6 @@ export class ProductComponent {
       expiryMode: 'years',
       expiryYears: defaultYears,
       expiryDate: this.calculateExpiryFromYears(mfg, defaultYears),
-      sellingPrice: 24.00,
       costPrice: 6.00,
       currentStock: 100,
       minStock: 30,
@@ -574,7 +556,6 @@ export class ProductComponent {
       expiryDate: this.calculateExpiryFromYears(mfg, defaultYears),
       quantity: 100,
       costPrice: 6.00,
-      sellingPrice: 24.00
     };
   }
 
@@ -638,20 +619,6 @@ export class ProductComponent {
     return Math.max(0, Math.ceil((exp - now) / (1000 * 60 * 60 * 24)));
   }
 
-  priceDisplay(product: Product): string {
-    const batches = (product.batches || []).filter(b => b.quantity > 0 && b.status !== 'Expired');
-    if (batches.length <= 1) {
-      return `Rs. ${product.sellingPrice.toFixed(2)}`;
-    }
-    const prices = batches.map(b => b.sellingPrice);
-    const min = Math.min(...prices);
-    const max = Math.max(...prices);
-    if (min === max) {
-      return `Rs. ${min.toFixed(2)}`;
-    }
-    return `Rs. ${min.toFixed(2)} – Rs. ${max.toFixed(2)}`;
-  }
-
   costDisplay(product: Product): string {
     const batches = (product.batches || []).filter(b => b.quantity > 0 && b.status !== 'Expired');
     if (batches.length <= 1) {
@@ -664,11 +631,6 @@ export class ProductComponent {
       return `Rs. ${min.toFixed(2)}`;
     }
     return `Rs. ${min.toFixed(2)} – Rs. ${max.toFixed(2)}`;
-  }
-
-  calculateMargin(selling: number, cost: number): number {
-    if (selling <= 0) return 0;
-    return this.round2(((selling - cost) / selling) * 100);
   }
 
   private focusGroupInput(event?: Event): void {
@@ -715,12 +677,6 @@ export class ProductComponent {
   }
 
   // ── Form Numeric Adjustments ───────────────────────────────────────────────
-  adjustFormSellingPrice(delta: number, event?: Event): void {
-    const cur = Number(this.formData.sellingPrice) || 0;
-    this.formData.sellingPrice = Math.max(0, this.round2(cur + delta));
-    this.focusGroupInput(event);
-  }
-
   adjustFormCostPrice(delta: number, event?: Event): void {
     const cur = Number(this.formData.costPrice) || 0;
     this.formData.costPrice = Math.max(0, this.round2(cur + delta));
@@ -748,12 +704,6 @@ export class ProductComponent {
   adjustBatchCost(delta: number, event?: Event): void {
     const cur = Number(this.batchFormData.costPrice) || 0;
     this.batchFormData.costPrice = Math.max(0, this.round2(cur + delta));
-    this.focusGroupInput(event);
-  }
-
-  adjustBatchSelling(delta: number, event?: Event): void {
-    const cur = Number(this.batchFormData.sellingPrice) || 0;
-    this.batchFormData.sellingPrice = Math.max(0, this.round2(cur + delta));
     this.focusGroupInput(event);
   }
 
@@ -906,7 +856,6 @@ export class ProductComponent {
       expiryMode: 'years',
       expiryYears,
       expiryDate,
-      sellingPrice: product.sellingPrice,
       costPrice: product.costPrice,
       currentStock: product.currentStock,
       minStock: product.minStock,
@@ -929,7 +878,7 @@ export class ProductComponent {
     }
   }
 
-  saveProduct(): void {
+  saveProduct(): Product | null {
     const name = this.formData.name.trim();
     const sku = this.formData.sku.trim().toUpperCase();
     const barcode = this.formData.barcode.trim();
@@ -938,29 +887,28 @@ export class ProductComponent {
     const batchNumber = (this.formData.batchNumber || this.suggestNextBatchNumber()).trim().toUpperCase();
     const mfgDate = this.formData.mfgDate || this.todayIso();
     const expiryDate = this.formData.expiryDate || this.calculateExpiryFromYears(mfgDate, 2);
-    const sellingPrice = this.round2(Number(this.formData.sellingPrice) || 0);
     const costPrice = this.round2(Number(this.formData.costPrice) || 0);
     const currentStock = Math.max(0, Math.round(Number(this.formData.currentStock) || 0));
     const minStock = Math.max(0, Math.round(Number(this.formData.minStock) || 0));
 
     if (!name) {
       alert('Product name is required.');
-      return;
+      return null;
     }
 
     if (!sku) {
       alert('Product SKU / code is required.');
-      return;
+      return null;
     }
 
     if (!expiryDate) {
       alert('Batch expiry date is required.');
-      return;
+      return null;
     }
 
-    if (sellingPrice < 0 || costPrice < 0) {
-      alert('Prices cannot be negative.');
-      return;
+    if (costPrice < 0) {
+      alert('Cost price cannot be negative.');
+      return null;
     }
 
     const editingId = this.isEditMode() ? this.selectedProduct()?.id : undefined;
@@ -968,8 +916,10 @@ export class ProductComponent {
     // Check duplicate SKU
     if (this.products().some(p => p.id !== editingId && p.sku.toUpperCase() === sku)) {
       alert(`A product with SKU "${sku}" already exists.`);
-      return;
+      return null;
     }
+
+    let savedProduct: Product | null = null;
 
     if (editingId !== undefined) {
       this.products.update(list =>
@@ -985,8 +935,7 @@ export class ProductComponent {
               mfgDate,
               expiryDate,
               quantity: currentStock,
-              costPrice,
-              sellingPrice
+              costPrice
             };
           } else {
             updatedBatches = [{
@@ -996,12 +945,11 @@ export class ProductComponent {
               expiryDate,
               quantity: currentStock,
               costPrice,
-              sellingPrice,
               status: currentStock > 0 ? 'Active' : 'Depleted'
             }];
           }
 
-          return {
+          savedProduct = {
             ...p,
             name,
             sku,
@@ -1009,7 +957,6 @@ export class ProductComponent {
             category,
             unit,
             batches: updatedBatches,
-            sellingPrice,
             costPrice,
             currentStock,
             minStock,
@@ -1017,6 +964,7 @@ export class ProductComponent {
             status: this.formData.status,
             description: this.formData.description.trim() || undefined
           };
+          return savedProduct;
         })
       );
     } else {
@@ -1028,7 +976,6 @@ export class ProductComponent {
         expiryDate,
         quantity: currentStock,
         costPrice,
-        sellingPrice,
         status: currentStock > 0 ? 'Active' : 'Depleted'
       };
 
@@ -1040,7 +987,6 @@ export class ProductComponent {
         category,
         unit,
         batches: [initialBatch],
-        sellingPrice,
         costPrice,
         currentStock,
         minStock,
@@ -1051,9 +997,18 @@ export class ProductComponent {
       };
       this.products.update(list => [newProduct, ...list]);
       this.currentPage.set(1);
+      savedProduct = newProduct;
     }
 
     this.closeModal();
+    return savedProduct;
+  }
+
+  saveProductAndSetPrice(): void {
+    const saved = this.saveProduct();
+    if (saved) {
+      this.managePricing(saved, true);
+    }
   }
 
   deleteProduct(product: Product): void {
@@ -1096,8 +1051,7 @@ export class ProductComponent {
       expiryYears: defaultYears,
       expiryDate: this.calculateExpiryFromYears(mfg, defaultYears),
       quantity: 100,
-      costPrice: product.costPrice,
-      sellingPrice: product.sellingPrice
+      costPrice: product.costPrice
     };
     this.showBatchModal.set(true);
   }
@@ -1106,30 +1060,29 @@ export class ProductComponent {
     this.showBatchModal.set(false);
   }
 
-  saveNewBatch(): void {
+  saveNewBatch(): Product | null {
     const prod = this.batchProduct();
-    if (!prod) return;
+    if (!prod) return null;
 
     const bNum = this.batchFormData.batchNumber.trim().toUpperCase();
     const qty = Math.max(0, Math.round(Number(this.batchFormData.quantity) || 0));
     const cost = this.round2(Number(this.batchFormData.costPrice) || 0);
-    const selling = this.round2(Number(this.batchFormData.sellingPrice) || 0);
     const mfgDate = this.batchFormData.mfgDate || this.todayIso();
     const expiryDate = this.batchFormData.expiryDate;
 
     if (!bNum) {
       alert('Batch number is required.');
-      return;
+      return null;
     }
 
     if (!expiryDate) {
       alert('Expiry date is required.');
-      return;
+      return null;
     }
 
     if (qty <= 0) {
       alert('Batch quantity must be greater than 0.');
-      return;
+      return null;
     }
 
     const newBatch: ProductBatch = {
@@ -1139,22 +1092,23 @@ export class ProductComponent {
       expiryDate,
       quantity: qty,
       costPrice: cost,
-      sellingPrice: selling,
       status: 'Active'
     };
+
+    let updatedProduct: Product | null = null;
 
     this.products.update(list =>
       list.map(p => {
         if (p.id !== prod.id) return p;
         const updatedBatches = [...(p.batches || []), newBatch];
         const newTotalStock = updatedBatches.reduce((sum, b) => sum + (b.quantity || 0), 0);
-        return {
+        updatedProduct = {
           ...p,
           batches: updatedBatches,
           currentStock: newTotalStock,
-          sellingPrice: selling, // latest batch selling price
           costPrice: cost        // latest batch cost price
         };
+        return updatedProduct;
       })
     );
 
@@ -1166,5 +1120,28 @@ export class ProductComponent {
     }
 
     this.closeBatchModal();
+    return updatedProduct;
+  }
+
+  saveBatchAndSetPrice(): void {
+    const saved = this.saveNewBatch();
+    if (saved) {
+      this.managePricing(saved, true);
+    }
+  }
+
+  managePricing(product: Product, openAdd = false): void {
+    this.router.navigate(['/product-pricing'], {
+      queryParams: {
+        productId: product.id,
+        sku: product.sku,
+        name: product.name,
+        category: product.category,
+        unit: product.unit,
+        unitCost: product.costPrice,
+        tab: product.isPrivateLabel ? 'private-label' : 'catalog',
+        add: openAdd ? 'true' : undefined
+      }
+    });
   }
 }

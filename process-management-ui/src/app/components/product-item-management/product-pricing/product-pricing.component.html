@@ -1,0 +1,638 @@
+<div class="product-pricing-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-currency-exchange me-2 text-black-50"></i>Product Pricing
+      </h4>
+      <p class="page-subtitle mb-0">
+        {{ activeTab() === 'catalog'
+          ? 'Manage catalog product prices by customer type with margin and effective date'
+          : 'Manage contract pricing for client private label brands' }}
+      </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <!-- Unified Pricing Mode Switcher -->
+      <div class="btn-group btn-group-sm pricing-tab-switch" role="group" aria-label="Pricing mode switch">
+        <button
+          type="button"
+          class="btn btn-outline-dark btn-sm"
+          [class.active]="activeTab() === 'catalog'"
+          (click)="setTab('catalog')">
+          <i class="bi bi-box2 me-1"></i>Catalog Prices
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-dark btn-sm"
+          [class.active]="activeTab() === 'private-label'"
+          (click)="setTab('private-label')">
+          <i class="bi bi-award me-1"></i>Private Label Prices
+        </button>
+      </div>
+
+      <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+        <i class="bi bi-plus-circle me-1"></i>
+        {{ activeTab() === 'catalog' ? 'Add Price' : 'Add Private Label Price' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true">
+        <i class="bi bi-search"></i>
+      </span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        [placeholder]="activeTab() === 'catalog'
+          ? 'Search by product name, SKU, category, or customer type…'
+          : 'Search by brand name, product, SKU, or customer…'"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button
+        *ngIf="searchQuery()"
+        type="button"
+        class="btn btn-link btn-sm search-clear-btn"
+        (click)="onSearch('')">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <!-- Customer Type Filter (Catalog Tab) -->
+    <div class="tier-filter" *ngIf="activeTab() === 'catalog'">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="customerTypeFilter()"
+        (ngModelChange)="setCustomerTypeFilter($event)">
+        <option value="All">All Customer Types</option>
+        <option *ngFor="let t of customerTypes" [value]="t">{{ t }}</option>
+      </select>
+    </div>
+
+    <!-- Customer Filter (Private Label Tab) -->
+    <div class="customer-filter" *ngIf="activeTab() === 'private-label'">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="customerFilter()"
+        (ngModelChange)="setCustomerFilter($event)">
+        <option value="All">All Customers</option>
+        <option *ngFor="let c of customersList" [value]="c.id">{{ c.name }} ({{ c.code }})</option>
+      </select>
+    </div>
+
+    <div class="btn-group status-filter" role="group">
+      <button
+        *ngFor="let s of ['All', 'Active', 'Inactive']"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === s"
+        (click)="setStatusFilter(s)"
+      >{{ s }}</button>
+    </div>
+  </div>
+
+  <!-- Product Pricing Table Card -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+
+      <!-- Tab 1: Catalog Product Prices (product_price) -->
+      <table class="table table-striped align-middle mb-0" *ngIf="activeTab() === 'catalog'">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 65px;">#</th>
+            <th scope="col" style="width: 290px;">Product</th>
+            <th scope="col" style="width: 140px;">Customer Type</th>
+            <th scope="col" class="text-end" style="width: 120px;">Unit Cost</th>
+            <th scope="col" class="text-end" style="width: 130px;">Price</th>
+            <th scope="col" class="text-end" style="width: 100px;">Margin</th>
+            <th scope="col" style="width: 150px;">Effective Date</th>
+            <th scope="col" style="width: 115px;">Status</th>
+            <th scope="col" class="text-center" style="width: 110px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="filteredCatalogItems().length === 0">
+            <td colspan="9" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No catalog product prices found matching your criteria.
+            </td>
+          </tr>
+
+          <tr *ngFor="let item of paginatedCatalogItems(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <td>
+              <ng-container *ngIf="getProduct(item.productId) as prod">
+                <div class="d-flex align-items-center gap-2">
+                  <div class="avatar">
+                    <i class="bi bi-box2"></i>
+                  </div>
+                  <div class="d-flex flex-column">
+                    <span class="fw-medium text-black">{{ prod.name }}</span>
+                    <div class="d-flex align-items-center gap-2 mt-1">
+                      <span class="sku-chip">{{ prod.sku }}</span>
+                      <span class="unit-chip">
+                        <i class="bi bi-box-seam me-1"></i>{{ prod.unit }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </ng-container>
+            </td>
+
+            <td>
+              <span class="tier-badge" [ngClass]="typeBadgeClass(item.customerType)">{{ item.customerType }}</span>
+            </td>
+
+            <td class="text-end text-muted">
+              {{ getProduct(item.productId)?.unitCost | currency:'Rs. ':'symbol':'1.2-2' }}
+            </td>
+
+            <td class="text-end fw-bold text-black">
+              {{ item.price | currency:'Rs. ':'symbol':'1.2-2' }}
+            </td>
+
+            <td class="text-end">
+              <span class="margin-chip" [ngClass]="marginClass(marginPercent(item.productId, item.price))">
+                {{ marginPercent(item.productId, item.price) | number:'1.1-1' }}%
+              </span>
+            </td>
+
+            <td>
+              <span class="validity-text">{{ item.effectiveDate | date:'dd MMM yyyy' }}</span>
+            </td>
+
+            <td>
+              <span
+                class="status-badge"
+                [class.status-active]="item.status === 'Active'"
+                [class.status-inactive]="item.status === 'Inactive'"
+                (click)="toggleCatalogStatus(item)"
+                title="Click to toggle status"
+              >
+                <i class="bi" [class.bi-check-circle-fill]="item.status === 'Active'" [class.bi-x-circle-fill]="item.status === 'Inactive'"></i>
+                {{ item.status }}
+              </span>
+            </td>
+
+            <td class="text-center">
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Edit Price"
+                (click)="openEditCatalogModal(item)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-danger"
+                aria-label="Delete Price"
+                (click)="deleteCatalogItem(item)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Tab 2: Private Label Prices (private_label_price) -->
+      <table class="table table-striped align-middle mb-0" *ngIf="activeTab() === 'private-label'">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 65px;">#</th>
+            <th scope="col" style="width: 220px;">Brand Name</th>
+            <th scope="col" style="width: 260px;">Product</th>
+            <th scope="col" style="width: 220px;">Customer</th>
+            <th scope="col" class="text-end" style="width: 110px;">Unit Cost</th>
+            <th scope="col" class="text-end" style="width: 130px;">Contract Price</th>
+            <th scope="col" class="text-end" style="width: 95px;">Margin</th>
+            <th scope="col" style="width: 140px;">Effective From</th>
+            <th scope="col" style="width: 115px;">Status</th>
+            <th scope="col" class="text-center" style="width: 110px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="filteredPrivateLabelItems().length === 0">
+            <td colspan="10" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No private label prices found matching your criteria.
+            </td>
+          </tr>
+
+          <tr *ngFor="let item of paginatedPrivateLabelItems(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <td>
+              <ng-container *ngIf="getPrivateLabelOption(item.privateLabelProductId) as pl">
+                <div class="d-flex align-items-center gap-2">
+                  <div class="avatar">
+                    <i class="bi bi-award"></i>
+                  </div>
+                  <span class="fw-medium text-black">{{ pl.brandName }}</span>
+                </div>
+              </ng-container>
+            </td>
+
+            <td>
+              <ng-container *ngIf="getPrivateLabelProduct(item.privateLabelProductId) as prod">
+                <div class="d-flex flex-column">
+                  <span class="fw-medium text-black">{{ prod.name }}</span>
+                  <div class="d-flex align-items-center gap-2 mt-1">
+                    <span class="sku-chip">{{ prod.sku }}</span>
+                    <span class="unit-chip">
+                      <i class="bi bi-box-seam me-1"></i>{{ prod.unit }}
+                    </span>
+                  </div>
+                </div>
+              </ng-container>
+            </td>
+
+            <td>
+              <ng-container *ngIf="getPrivateLabelOption(item.privateLabelProductId) as pl">
+                <div class="d-flex flex-column">
+                  <span class="fw-medium text-black">{{ pl.customerName }}</span>
+                  <span class="customer-code-text">{{ pl.customerCode }}</span>
+                </div>
+              </ng-container>
+            </td>
+
+            <td class="text-end text-muted">
+              {{ getPrivateLabelProduct(item.privateLabelProductId)?.unitCost | currency:'Rs. ':'symbol':'1.2-2' }}
+            </td>
+
+            <td class="text-end fw-bold text-black">
+              {{ item.price | currency:'Rs. ':'symbol':'1.2-2' }}
+            </td>
+
+            <td class="text-end">
+              <ng-container *ngIf="getPrivateLabelProduct(item.privateLabelProductId) as prod">
+                <span class="margin-chip" [ngClass]="marginClass(marginPercent(prod.id, item.price))">
+                  {{ marginPercent(prod.id, item.price) | number:'1.1-1' }}%
+                </span>
+              </ng-container>
+            </td>
+
+            <td>
+              <span class="validity-text">{{ item.effectiveFrom | date:'dd MMM yyyy' }}</span>
+            </td>
+
+            <td>
+              <span
+                class="status-badge"
+                [class.status-active]="item.status === 'Active'"
+                [class.status-inactive]="item.status === 'Inactive'"
+                (click)="togglePrivateLabelStatus(item)"
+                title="Click to toggle status"
+              >
+                <i class="bi" [class.bi-check-circle-fill]="item.status === 'Active'" [class.bi-x-circle-fill]="item.status === 'Inactive'"></i>
+                {{ item.status }}
+              </span>
+            </td>
+
+            <td class="text-center">
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Edit Private Label Price"
+                (click)="openEditPrivateLabelModal(item)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-danger"
+                aria-label="Delete Private Label Price"
+                (click)="deletePrivateLabelItem(item)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ activeTotalCount() }}
+        {{ activeTab() === 'catalog' ? 'catalog prices' : 'private label prices' }}
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item">
+          <i class="bi bi-pencil-square text-secondary"></i> Edit Price
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-trash3 text-danger"></i> Delete Price
+        </span>
+      </div>
+
+      <nav aria-label="Product pricing pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() - 1)"
+              [disabled]="currentPage() === 1"
+              aria-label="Previous">
+              Previous
+            </button>
+          </li>
+          <li
+            *ngFor="let p of pageNumbers()"
+            class="page-item"
+            [class.active]="currentPage() === p">
+            <button type="button" class="page-link" (click)="goToPage(p)">{{ p }}</button>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() + 1)"
+              [disabled]="currentPage() === totalPages()"
+              aria-label="Next">
+              Next
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+</div>
+
+<!-- Add / Edit Price Modal -->
+<div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" *ngIf="showModal()" (click)="closeModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi me-2 text-black-50" [class.bi-currency-exchange]="activeTab() === 'catalog'" [class.bi-award-fill]="activeTab() === 'private-label'"></i>
+            <ng-container *ngIf="activeTab() === 'catalog'">
+              {{ isEditMode() ? 'Edit Catalog Price' : 'Add Catalog Price' }}
+            </ng-container>
+            <ng-container *ngIf="activeTab() === 'private-label'">
+              {{ isEditMode() ? 'Edit Private Label Price' : 'Add Private Label Price' }}
+            </ng-container>
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          <ng-container *ngIf="activeTab() === 'catalog'">
+            {{ isEditMode() ? 'Update the price, customer type, and effective date for this product.' : 'Set a price for a catalog product by customer type.' }}
+          </ng-container>
+          <ng-container *ngIf="activeTab() === 'private-label'">
+            {{ isEditMode() ? 'Update the contract price and effective date for this private label brand.' : 'Set a contract price for a client private label product.' }}
+          </ng-container>
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-3">
+
+        <!-- Form A: Catalog Product Price -->
+        <div class="row g-3" *ngIf="activeTab() === 'catalog'">
+          <!-- Product -->
+          <div class="col-md-8">
+            <label class="form-label form-label-sm">Product</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-box2"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.productId">
+                <option *ngFor="let p of productsList" [ngValue]="p.id">{{ p.name }} ({{ p.sku }})</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Customer Type -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Customer Type</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-layers"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.customerType">
+                <option *ngFor="let t of customerTypes" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Unit Cost (read-only) -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Unit Cost (Rs.)</label>
+            <div class="input-group input-group-sm readonly-group">
+              <span class="input-group-text fw-semibold">Rs.</span>
+              <input type="text" class="form-control form-control-sm" [value]="formUnitCost | number:'1.2-2'" disabled />
+              <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+            </div>
+          </div>
+
+          <!-- Price -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Price (Rs.)</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text fw-semibold">Rs.</span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                step="0.50"
+                min="0"
+                [(ngModel)]="formData.price"
+              />
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Decrease"
+                (click)="adjustPrice(-0.5, $event)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Increase"
+                (click)="adjustPrice(0.5, $event)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Margin (calculated) -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Gross Margin</label>
+            <div class="input-group input-group-sm readonly-group">
+              <span class="input-group-text"><i class="bi bi-percent"></i></span>
+              <input type="text" class="form-control form-control-sm" [value]="(formMargin | number:'1.1-1') + '%'" disabled />
+              <span class="input-group-text calc-tag">Auto</span>
+            </div>
+          </div>
+
+          <!-- Effective Date -->
+          <div class="col-md-6">
+            <label class="form-label form-label-sm">Effective Date</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-check"></i></span>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="formData.effectiveDate" />
+            </div>
+          </div>
+
+          <!-- Status -->
+          <div class="col-md-6">
+            <label class="form-label form-label-sm d-block">Status</label>
+            <div class="d-flex align-items-center gap-4 pt-1">
+              <div class="form-check form-check-inline mb-0">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="pricingStatus"
+                  id="statusPricingActive"
+                  value="Active"
+                  [(ngModel)]="formData.status"
+                />
+                <label class="form-check-label" for="statusPricingActive">Active</label>
+              </div>
+              <div class="form-check form-check-inline mb-0">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="pricingStatus"
+                  id="statusPricingInactive"
+                  value="Inactive"
+                  [(ngModel)]="formData.status"
+                />
+                <label class="form-check-label" for="statusPricingInactive">Inactive</label>
+              </div>
+            </div>
+            <p class="modal-field-desc mt-2 mb-0">
+              {{ formData.status === 'Active' ? 'Active prices apply on sales orders from the effective date.' : 'Inactive prices are ignored when creating new sales orders.' }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Form B: Private Label Price -->
+        <div class="row g-3" *ngIf="activeTab() === 'private-label'">
+          <!-- Private Label Product -->
+          <div class="col-12">
+            <label class="form-label form-label-sm">Private Label Product</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-award"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="plFormData.privateLabelProductId">
+                <option *ngFor="let pl of privateLabelOptions" [ngValue]="pl.id">
+                  {{ pl.brandName }} — {{ getProduct(pl.productId)?.name }} ({{ pl.customerName }})
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Unit Cost (read-only) -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Unit Cost (Rs.)</label>
+            <div class="input-group input-group-sm readonly-group">
+              <span class="input-group-text fw-semibold">Rs.</span>
+              <input type="text" class="form-control form-control-sm" [value]="formUnitCost | number:'1.2-2'" disabled />
+              <span class="input-group-text"><i class="bi bi-lock-fill"></i></span>
+            </div>
+          </div>
+
+          <!-- Contract Price -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Contract Price (Rs.)</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text fw-semibold">Rs.</span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                step="0.50"
+                min="0"
+                [(ngModel)]="plFormData.price"
+              />
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Decrease"
+                (click)="adjustPrice(-0.5, $event)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Increase"
+                (click)="adjustPrice(0.5, $event)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Margin (calculated) -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Gross Margin</label>
+            <div class="input-group input-group-sm readonly-group">
+              <span class="input-group-text"><i class="bi bi-percent"></i></span>
+              <input type="text" class="form-control form-control-sm" [value]="(formMargin | number:'1.1-1') + '%'" disabled />
+              <span class="input-group-text calc-tag">Auto</span>
+            </div>
+          </div>
+
+          <!-- Effective From -->
+          <div class="col-md-6">
+            <label class="form-label form-label-sm">Effective From</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-check"></i></span>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="plFormData.effectiveFrom" />
+            </div>
+          </div>
+
+          <!-- Status -->
+          <div class="col-md-6">
+            <label class="form-label form-label-sm d-block">Status</label>
+            <div class="d-flex align-items-center gap-4 pt-1">
+              <div class="form-check form-check-inline mb-0">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="plPricingStatus"
+                  id="statusPlPricingActive"
+                  value="Active"
+                  [(ngModel)]="plFormData.status"
+                />
+                <label class="form-check-label" for="statusPlPricingActive">Active</label>
+              </div>
+              <div class="form-check form-check-inline mb-0">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  name="plPricingStatus"
+                  id="statusPlPricingInactive"
+                  value="Inactive"
+                  [(ngModel)]="plFormData.status"
+                />
+                <label class="form-check-label" for="statusPlPricingInactive">Inactive</label>
+              </div>
+            </div>
+            <p class="modal-field-desc mt-2 mb-0">
+              {{ plFormData.status === 'Active' ? 'Active contract prices apply for this private label brand.' : 'Inactive contract prices are ignored on new client orders.' }}
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="savePrice()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showModal()" (click)="closeModal()"></div>
