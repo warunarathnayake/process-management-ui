@@ -112,7 +112,7 @@
             <th scope="col" class="text-end" style="width: 100px;">Margin</th>
             <th scope="col" style="width: 150px;">Effective Date</th>
             <th scope="col" style="width: 115px;">Status</th>
-            <th scope="col" class="text-center" style="width: 110px;">Actions</th>
+            <th scope="col" class="text-center" style="width: 140px;">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -182,6 +182,13 @@
             <td class="text-center">
               <button
                 class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Price History"
+                title="Price History"
+                (click)="openHistoryModal('catalog', item.id)">
+                <i class="bi bi-clock-history fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
                 aria-label="Edit Price"
                 (click)="openEditCatalogModal(item)">
                 <i class="bi bi-pencil-square fs-5"></i>
@@ -210,7 +217,7 @@
             <th scope="col" class="text-end" style="width: 95px;">Margin</th>
             <th scope="col" style="width: 140px;">Effective From</th>
             <th scope="col" style="width: 115px;">Status</th>
-            <th scope="col" class="text-center" style="width: 110px;">Actions</th>
+            <th scope="col" class="text-center" style="width: 140px;">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -293,6 +300,13 @@
             <td class="text-center">
               <button
                 class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Price History"
+                title="Price History"
+                (click)="openHistoryModal('private-label', item.id)">
+                <i class="bi bi-clock-history fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
                 aria-label="Edit Private Label Price"
                 (click)="openEditPrivateLabelModal(item)">
                 <i class="bi bi-pencil-square fs-5"></i>
@@ -318,6 +332,9 @@
 
       <div class="action-legend" aria-label="Table actions legend">
         <span class="legend-label">Actions:</span>
+        <span class="legend-item">
+          <i class="bi bi-clock-history text-secondary"></i> Price History
+        </span>
         <span class="legend-item">
           <i class="bi bi-pencil-square text-secondary"></i> Edit Price
         </span>
@@ -636,3 +653,97 @@
   </div>
 </div>
 <div class="modal-backdrop fade show" *ngIf="showModal()" (click)="closeModal()"></div>
+
+<!-- Price History Modal -->
+<div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" *ngIf="historyTarget()" (click)="closeHistoryModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-clock-history me-2 text-black-50"></i>Price History
+          </h5>
+          <button type="button" class="modal-close-btn" (click)="closeHistoryModal()" aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">{{ historyTitle() }}</p>
+      </div>
+
+      <div class="modal-body px-4 pt-3 pb-4">
+        <div class="history-summary d-flex flex-wrap gap-3 mb-3" *ngIf="historyRows().length">
+          <div class="history-stat">
+            <span class="history-stat-label">Current Price</span>
+            <span class="history-stat-value">{{ historyCurrentPrice() | currency:'Rs. ':'symbol':'1.2-2' }}</span>
+          </div>
+          <div class="history-stat">
+            <span class="history-stat-label">First Recorded</span>
+            <span class="history-stat-value">{{ historyFirstPrice() | currency:'Rs. ':'symbol':'1.2-2' }}</span>
+          </div>
+          <div class="history-stat">
+            <span class="history-stat-label">Total Change</span>
+            <span class="history-stat-value"
+              [class.change-up]="historyTotalChangePercent() > 0"
+              [class.change-down]="historyTotalChangePercent() < 0">
+              {{ historyTotalChangePercent() > 0 ? '+' : '' }}{{ historyTotalChangePercent() | number:'1.1-1' }}%
+            </span>
+          </div>
+          <div class="history-stat">
+            <span class="history-stat-label">Changes</span>
+            <span class="history-stat-value">{{ historyRows().length }}</span>
+          </div>
+        </div>
+
+        <div class="table-responsive history-table-wrap">
+          <table class="table table-sm align-middle mb-0 history-table">
+            <thead>
+              <tr>
+                <th scope="col">Changed On</th>
+                <th scope="col">Action</th>
+                <th scope="col">Effective Date</th>
+                <th scope="col" class="text-end">Price</th>
+                <th scope="col" class="text-end">Change</th>
+                <th scope="col" class="text-end">Margin</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="historyRows().length === 0">
+                <td colspan="7" class="text-center text-black-50 py-4">
+                  <i class="bi bi-inbox fs-3 d-block mb-1"></i>No price history recorded yet.
+                </td>
+              </tr>
+              <tr *ngFor="let h of historyRows(); let first = first" [class.history-current]="first">
+                <td class="validity-text">{{ h.changedOn | date:'dd MMM yyyy, HH:mm' }}</td>
+                <td>
+                  <span class="history-action">{{ h.action }}</span>
+                  <span class="history-current-tag" *ngIf="first">Current</span>
+                </td>
+                <td class="validity-text">{{ h.effectiveDate | date:'dd MMM yyyy' }}</td>
+                <td class="text-end fw-semibold">{{ h.price | currency:'Rs. ':'symbol':'1.2-2' }}</td>
+                <td class="text-end">
+                  <span *ngIf="h.change === null || h.change === 0" class="text-black-50">—</span>
+                  <span *ngIf="h.change !== null && h.change !== 0"
+                    [class.change-up]="h.change > 0"
+                    [class.change-down]="h.change < 0">
+                    <i class="bi" [class.bi-arrow-up-short]="h.change > 0" [class.bi-arrow-down-short]="h.change < 0"></i>{{ h.change > 0 ? '+' : '' }}{{ h.change | number:'1.2-2' }}
+                    ({{ h.changePercent! > 0 ? '+' : '' }}{{ h.changePercent | number:'1.1-1' }}%)
+                  </span>
+                </td>
+                <td class="text-end">
+                  <span class="margin-chip" [ngClass]="marginClass(h.margin)">{{ h.margin | number:'1.1-1' }}%</span>
+                </td>
+                <td>
+                  <span class="status-badge history-status" [ngClass]="h.status === 'Active' ? 'status-active' : 'status-inactive'">{{ h.status }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="historyTarget()" (click)="closeHistoryModal()"></div>

@@ -42,6 +42,24 @@ export interface PrivateLabelPrice {
   status: 'Active' | 'Inactive';
 }
 
+export type PriceChangeAction = 'Created' | 'Price Updated' | 'Status Changed';
+
+export interface PriceHistoryEntry {
+  id: number;
+  priceId: number;
+  price: number;
+  effectiveDate: string;
+  status: 'Active' | 'Inactive';
+  action: PriceChangeAction;
+  changedOn: string;
+}
+
+export interface PriceHistoryRow extends PriceHistoryEntry {
+  change: number | null;
+  changePercent: number | null;
+  margin: number;
+}
+
 export interface ProductPriceFormData {
   productId: number;
   customerType: CustomerType;
@@ -204,6 +222,142 @@ export class ProductPricingComponent implements OnInit {
     { id: 9,  privateLabelProductId: 9,  price: 24.00, effectiveFrom: '2026-03-05', status: 'Active' },
     { id: 10, privateLabelProductId: 10, price: 42.00, effectiveFrom: '2026-01-01', status: 'Inactive' }
   ]);
+
+  // ── Price History (one entry per change to a price row) ─────────────────────
+  catalogHistory = signal<PriceHistoryEntry[]>(this.seedHistory(
+    this.prices().map(p => ({ priceId: p.id, price: p.price, effectiveDate: p.effectiveDate, status: p.status })),
+    [
+      { priceId: 1, price: 16.90, effectiveDate: '2025-06-01' },
+      { priceId: 1, price: 17.50, effectiveDate: '2025-09-15' },
+      { priceId: 3, price: 26.00, effectiveDate: '2025-08-01' },
+      { priceId: 6, price: 23.50, effectiveDate: '2025-10-01' },
+      { priceId: 9, price: 29.00, effectiveDate: '2025-07-01' },
+      { priceId: 9, price: 30.50, effectiveDate: '2025-11-01' }
+    ]
+  ));
+
+  privateLabelHistory = signal<PriceHistoryEntry[]>(this.seedHistory(
+    this.privateLabelPrices().map(p => ({ priceId: p.id, price: p.price, effectiveDate: p.effectiveFrom, status: p.status })),
+    [
+      { priceId: 1, price: 13.75, effectiveDate: '2025-07-01' },
+      { priceId: 4, price: 15.20, effectiveDate: '2025-09-01' },
+      { priceId: 7, price: 18.00, effectiveDate: '2025-08-15' },
+      { priceId: 7, price: 18.60, effectiveDate: '2025-12-01' }
+    ]
+  ));
+
+  historyTarget = signal<{ tab: PricingTab; priceId: number } | null>(null);
+
+  /** History of the selected price row, newest first, with change vs the previous entry. */
+  historyRows = computed<PriceHistoryRow[]>(() => {
+    const target = this.historyTarget();
+    if (!target) return [];
+    const source = target.tab === 'catalog' ? this.catalogHistory() : this.privateLabelHistory();
+    const productId = this.historyProductId();
+    const chronological = source
+      .filter(e => e.priceId === target.priceId)
+      .sort((a, b) => a.changedOn.localeCompare(b.changedOn) || a.id - b.id);
+
+    return chronological
+      .map((entry, i) => {
+        const prev = i > 0 ? chronological[i - 1] : null;
+        const change = prev ? Math.round((entry.price - prev.price) * 100) / 100 : null;
+        return {
+          ...entry,
+          change,
+          changePercent: prev && prev.price > 0 ? ((entry.price - prev.price) / prev.price) * 100 : null,
+          margin: productId ? this.marginPercent(productId, entry.price) : 0
+        };
+      })
+      .reverse();
+  });
+
+  historyTitle = computed(() => {
+    const target = this.historyTarget();
+    if (!target) return '';
+    if (target.tab === 'catalog') {
+      const item = this.prices().find(p => p.id === target.priceId);
+      return item ? `${this.getProduct(item.productId)?.name ?? 'Product'} · ${item.customerType}` : '';
+    }
+    const item = this.privateLabelPrices().find(p => p.id === target.priceId);
+    const pl = item ? this.getPrivateLabelOption(item.privateLabelProductId) : undefined;
+    return pl ? `${pl.brandName} · ${pl.customerName}` : '';
+  });
+
+  historyFirstPrice = computed(() => {
+    const rows = this.historyRows();
+    return rows.length ? rows[rows.length - 1].price : 0;
+  });
+
+  historyCurrentPrice = computed(() => {
+    const rows = this.historyRows();
+    return rows.length ? rows[0].price : 0;
+  });
+
+  historyTotalChangePercent = computed(() => {
+    const first = this.historyFirstPrice();
+    return first > 0 ? ((this.historyCurrentPrice() - first) / first) * 100 : 0;
+  });
+
+  private historyProductId(): number | undefined {
+    const target = this.historyTarget();
+    if (!target) return undefined;
+    if (target.tab === 'catalog') {
+      return this.prices().find(p => p.id === target.priceId)?.productId;
+    }
+    const item = this.privateLabelPrices().find(p => p.id === target.priceId);
+    return item ? this.getPrivateLabelOption(item.privateLabelProductId)?.productId : undefined;
+  }
+
+  private seedHistory(
+    current: { priceId: number; price: number; effectiveDate: string; status: 'Active' | 'Inactive' }[],
+    earlier: { priceId: number; price: number; effectiveDate: string }[]
+  ): PriceHistoryEntry[] {
+    const entries: PriceHistoryEntry[] = [];
+    let id = 1;
+    for (const row of current) {
+      const older = earlier
+        .filter(e => e.priceId === row.priceId)
+        .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+      older.forEach((e, i) => entries.push({
+        id: id++, priceId: row.priceId, price: e.price, effectiveDate: e.effectiveDate,
+        status: 'Active', action: i === 0 ? 'Created' : 'Price Updated', changedOn: `${e.effectiveDate}T09:00:00`
+      }));
+      entries.push({
+        id: id++, priceId: row.priceId, price: row.price, effectiveDate: row.effectiveDate,
+        status: row.status, action: older.length ? 'Price Updated' : 'Created',
+        changedOn: `${row.effectiveDate}T09:00:00`
+      });
+    }
+    return entries;
+  }
+
+  private logHistory(
+    tab: PricingTab,
+    priceId: number,
+    price: number,
+    effectiveDate: string,
+    status: 'Active' | 'Inactive',
+    action: PriceChangeAction
+  ): void {
+    const history = tab === 'catalog' ? this.catalogHistory : this.privateLabelHistory;
+    history.update(list => [
+      ...list,
+      {
+        id: Math.max(0, ...list.map(e => e.id)) + 1,
+        priceId, price, effectiveDate, status, action,
+        changedOn: new Date().toISOString()
+      }
+    ]);
+  }
+
+  openHistoryModal(tab: PricingTab, priceId: number): void {
+    this.historyTarget.set({ tab, priceId });
+  }
+
+  closeHistoryModal(): void {
+    this.historyTarget.set(null);
+  }
 
   // ── Lookup & Calculation Helpers ────────────────────────────────────────────
   getProduct(productId: number): PricingProductOption | undefined {
@@ -481,6 +635,11 @@ export class ProductPricingComponent implements OnInit {
     }
 
     if (this.isEditMode() && this.selectedCatalogItem()) {
+      const before = this.selectedCatalogItem()!;
+      const action = this.changeAction(before.price, before.effectiveDate, before.status, price, effectiveDate, this.formData.status);
+      if (action) {
+        this.logHistory('catalog', before.id, price, effectiveDate, this.formData.status, action);
+      }
       this.prices.update(list =>
         list.map(item =>
           item.id === this.selectedCatalogItem()!.id
@@ -494,6 +653,7 @@ export class ProductPricingComponent implements OnInit {
         id: newId, productId, customerType, price, effectiveDate, status: this.formData.status
       };
       this.prices.update(list => [newItem, ...list]);
+      this.logHistory('catalog', newId, price, effectiveDate, newItem.status, 'Created');
       this.currentPage.set(1);
     }
 
@@ -525,6 +685,11 @@ export class ProductPricingComponent implements OnInit {
     }
 
     if (this.isEditMode() && this.selectedPrivateLabelItem()) {
+      const before = this.selectedPrivateLabelItem()!;
+      const action = this.changeAction(before.price, before.effectiveFrom, before.status, price, effectiveFrom, this.plFormData.status);
+      if (action) {
+        this.logHistory('private-label', before.id, price, effectiveFrom, this.plFormData.status, action);
+      }
       this.privateLabelPrices.update(list =>
         list.map(item =>
           item.id === this.selectedPrivateLabelItem()!.id
@@ -538,6 +703,7 @@ export class ProductPricingComponent implements OnInit {
         id: newId, privateLabelProductId, price, effectiveFrom, status: this.plFormData.status
       };
       this.privateLabelPrices.update(list => [newItem, ...list]);
+      this.logHistory('private-label', newId, price, effectiveFrom, newItem.status, 'Created');
       this.currentPage.set(1);
     }
 
@@ -570,7 +736,18 @@ export class ProductPricingComponent implements OnInit {
     }
   }
 
+  private changeAction(
+    oldPrice: number, oldDate: string, oldStatus: 'Active' | 'Inactive',
+    newPrice: number, newDate: string, newStatus: 'Active' | 'Inactive'
+  ): PriceChangeAction | null {
+    if (oldPrice !== newPrice || oldDate !== newDate) return 'Price Updated';
+    if (oldStatus !== newStatus) return 'Status Changed';
+    return null;
+  }
+
   toggleCatalogStatus(item: ProductPrice): void {
+    const status = item.status === 'Active' ? 'Inactive' : 'Active';
+    this.logHistory('catalog', item.id, item.price, item.effectiveDate, status, 'Status Changed');
     this.prices.update(list =>
       list.map(i =>
         i.id === item.id
@@ -581,6 +758,8 @@ export class ProductPricingComponent implements OnInit {
   }
 
   togglePrivateLabelStatus(item: PrivateLabelPrice): void {
+    const status = item.status === 'Active' ? 'Inactive' : 'Active';
+    this.logHistory('private-label', item.id, item.price, item.effectiveFrom, status, 'Status Changed');
     this.privateLabelPrices.update(list =>
       list.map(i =>
         i.id === item.id
