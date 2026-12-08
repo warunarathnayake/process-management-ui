@@ -66,23 +66,6 @@
     }
   }
 
-  .so-filter {
-    min-width: 255px;
-    max-width: 310px;
-
-    .form-select {
-      @include pms-form-control;
-    }
-  }
-
-  .method-filter {
-    min-width: 190px;
-
-    .form-select {
-      @include pms-form-control;
-    }
-  }
-
   .status-filter {
     .btn {
       font-size: 0.78rem;
@@ -202,6 +185,36 @@
   &.pay-status-pending   { background: #fef3c7; color: #b45309; }
   &.pay-status-voided    { background: #fee2e2; color: #dc2626; }
 }
+
+// ── Sales Order Payment Status Badges ────────────────────────────────────────
+.so-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.26em 0.7em;
+  border-radius: 20px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.so-status-unpaid   { background: #fee2e2; color: #dc2626; }
+  &.so-status-partial  { background: #e0f2fe; color: #0369a1; }
+  &.so-status-awaiting { background: #fef3c7; color: #b45309; }
+  &.so-status-paid     { background: #dcfce7; color: #15803d; }
+}
+
+.pending-amount { color: #b45309; }
+
+.match-text {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+// Voided payments stay visible in the ledger but are clearly not counted.
+.ledger-voided td { color: $dark-muted !important; }
+.ledger-voided .ledger-amount { text-decoration: line-through; }
+.ledger-actions { white-space: nowrap; }
 
 // ── Window-Responsive Modals (Scale Width & Height Smoothly on Resize) ───────
 .op-record-modal,

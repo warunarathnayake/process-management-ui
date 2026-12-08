@@ -21,6 +21,32 @@ export interface SalesOrderRef {
   totalAmount: number;
 }
 
+export type SoPaymentStatus = 'Unpaid' | 'Partially Paid' | 'Awaiting Clearing' | 'Paid';
+
+/** One row of the main table: a sales order with its payment position. */
+export interface SoPaymentSummary {
+  so: SalesOrderRef;
+  /** Completed (cleared) payments. */
+  received: number;
+  /** Payments still awaiting bank clearing. */
+  pending: number;
+  /** Amount not yet covered by any non-voided payment. */
+  balance: number;
+  /** Non-voided payments recorded. */
+  paymentCount: number;
+  lastPayment?: OrderPayment;
+  status: SoPaymentStatus;
+  /** Receipts matched by the current search (receipt / cheque / reference / bank). */
+  matchedReceipts: string[];
+}
+
+/** A payment in the Manage Payments ledger with the SO balance after it. */
+export interface LedgerRow {
+  payment: OrderPayment;
+  installment: string | null;
+  balanceAfter: number | null;
+}
+
 export interface OrderPaymentFormData {
   receiptNumber: string;
   soNumber: string;
@@ -56,9 +82,10 @@ export class OrderPaymentComponent implements OnInit {
 
   readonly statusFilters: string[] = [
     'All',
-    'Completed',
-    'Pending Clearing',
-    'Voided'
+    'Unpaid',
+    'Partially Paid',
+    'Awaiting Clearing',
+    'Paid'
   ];
 
   // Live Sales Orders synced with SalesOrderComponent (Confirmed, Dispatched, Delivered, or with payment history)
@@ -85,8 +112,6 @@ export class OrderPaymentComponent implements OnInit {
 
   // ── Filter & Pagination State ─────────────────────────────────────────────
   searchQuery  = signal('');
-  soFilter     = signal('All');
-  methodFilter = signal('All');
   statusFilter = signal('All');
   currentPage  = signal(1);
   pageSize     = signal(5);
@@ -100,56 +125,124 @@ export class OrderPaymentComponent implements OnInit {
   selectedPayment = signal<OrderPayment | null>(null);
   formData: OrderPaymentFormData = this.emptyForm();
 
-  // ── View Payment & SO Ledger Modal State ──────────────────────────────────
+  /** When Record / Edit was opened from Manage Payments, reopen it for this SO on close. */
+  private returnToSo: string | null = null;
+
+  // ── Manage Payments (per Sales Order) Modal State ─────────────────────────
   showViewModal  = signal(false);
-  viewingPayment = signal<OrderPayment | null>(null);
+  viewingSo      = signal<string | null>(null);
+  /** Receipts to highlight in the ledger (matched by the search that found the order). */
+  highlightedReceipts = signal<string[]>([]);
   ledgerPage     = signal(1);
   ledgerPageSize = signal(1);
 
   // ── Computed ──────────────────────────────────────────────────────────────
-  filteredPayments = computed(() => {
+  /** One summary per sales order (including orders with no payments yet). */
+  orderSummaries = computed<SoPaymentSummary[]>(() => {
     const q = this.searchQuery().toLowerCase().trim();
-    const soNum = this.soFilter();
-    const method = this.methodFilter();
+    const all = this.payments();
+
+    return this.salesOrdersCatalog().map(so => {
+      const orderPayments = all.filter(p => p.soNumber === so.soNumber);
+      const active = orderPayments.filter(p => p.status !== 'Voided');
+      const received = this.round2(
+        active.filter(p => p.status === 'Completed').reduce((sum, p) => sum + p.amount, 0)
+      );
+      const pending = this.round2(
+        active.filter(p => p.status === 'Pending Clearing').reduce((sum, p) => sum + p.amount, 0)
+      );
+      const balance = Math.max(0, this.round2(so.totalAmount - received - pending));
+      const lastPayment = [...active].sort(
+        (a, b) => b.paymentDate.localeCompare(a.paymentDate) || b.id - a.id
+      )[0];
+
+      let status: SoPaymentStatus;
+      if (balance <= 0 && pending > 0) status = 'Awaiting Clearing';
+      else if (balance <= 0) status = 'Paid';
+      else if (received + pending > 0) status = 'Partially Paid';
+      else status = 'Unpaid';
+
+      const matchedReceipts = q
+        ? orderPayments
+            .filter(p =>
+              p.receiptNumber.toLowerCase().includes(q) ||
+              p.referenceNumber.toLowerCase().includes(q) ||
+              p.bankOrAccount.toLowerCase().includes(q)
+            )
+            .map(p => p.receiptNumber)
+        : [];
+
+      return {
+        so, received, pending, balance,
+        paymentCount: active.length,
+        lastPayment, status, matchedReceipts
+      };
+    });
+  });
+
+  filteredOrders = computed(() => {
+    const q = this.searchQuery().toLowerCase().trim();
     const status = this.statusFilter();
 
-    return this.payments().filter(p => {
+    return this.orderSummaries().filter(o => {
       const matchSearch = !q ||
-        p.receiptNumber.toLowerCase().includes(q) ||
-        p.soNumber.toLowerCase().includes(q) ||
-        p.customerName.toLowerCase().includes(q) ||
-        p.customerCode.toLowerCase().includes(q) ||
-        p.referenceNumber.toLowerCase().includes(q) ||
-        p.bankOrAccount.toLowerCase().includes(q);
+        o.so.soNumber.toLowerCase().includes(q) ||
+        o.so.customerName.toLowerCase().includes(q) ||
+        o.so.customerCode.toLowerCase().includes(q) ||
+        o.matchedReceipts.length > 0;
 
-      const matchSo = soNum === 'All' || p.soNumber === soNum;
-      const matchMethod = method === 'All' || p.paymentMethod === method;
-      const matchStatus = status === 'All' || p.status === status;
+      // "Awaiting Clearing" lists every order with an uncleared payment.
+      const matchStatus =
+        status === 'All' ||
+        (status === 'Awaiting Clearing' ? o.pending > 0 : o.status === status);
 
-      return matchSearch && matchSo && matchMethod && matchStatus;
+      return matchSearch && matchStatus;
     });
   });
 
   totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredPayments().length / this.pageSize()))
+    Math.max(1, Math.ceil(this.filteredOrders().length / this.pageSize()))
   );
 
   pageNumbers = computed(() =>
     Array.from({ length: this.totalPages() }, (_, i) => i + 1)
   );
 
-  paginatedPayments = computed(() => {
+  paginatedOrders = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize();
-    return this.filteredPayments().slice(start, start + this.pageSize());
+    return this.filteredOrders().slice(start, start + this.pageSize());
   });
 
   showingFrom = computed(() =>
-    this.filteredPayments().length === 0 ? 0 : (this.currentPage() - 1) * this.pageSize() + 1
+    this.filteredOrders().length === 0 ? 0 : (this.currentPage() - 1) * this.pageSize() + 1
   );
 
   showingTo = computed(() =>
-    Math.min(this.currentPage() * this.pageSize(), this.filteredPayments().length)
+    Math.min(this.currentPage() * this.pageSize(), this.filteredOrders().length)
   );
+
+  /** Summary of the order open in Manage Payments. */
+  viewingSummary = computed(() => {
+    const soNumber = this.viewingSo();
+    return soNumber ? this.orderSummaries().find(o => o.so.soNumber === soNumber) : undefined;
+  });
+
+  /** Payments of the open order, oldest first, with the SO balance after each one. */
+  ledgerRows = computed<LedgerRow[]>(() => {
+    const summary = this.viewingSummary();
+    if (!summary) return [];
+    let balance = summary.so.totalAmount;
+    return this.payments()
+      .filter(p => p.soNumber === summary.so.soNumber)
+      .sort((a, b) => a.paymentDate.localeCompare(b.paymentDate) || a.id - b.id)
+      .map(payment => {
+        if (payment.status === 'Voided') {
+          return { payment, installment: null, balanceAfter: null };
+        }
+        balance = Math.max(0, this.round2(balance - payment.amount));
+        return { payment, installment: this.installmentLabel(payment), balanceAfter: balance };
+      });
+  });
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   private round2(v: number): number {
@@ -179,16 +272,12 @@ export class OrderPaymentComponent implements OnInit {
       const targetSo = params.get('so')?.trim().toUpperCase();
       if (!targetSo) return;
 
-      if (this.getSoRef(targetSo)) {
-        this.soFilter.set(targetSo);
-      } else {
-        this.searchQuery.set(targetSo);
-      }
+      this.searchQuery.set(targetSo);
       this.currentPage.set(1);
 
-      const existingReceipts = this.payments().filter(p => p.soNumber.toUpperCase() === targetSo);
-      if (existingReceipts.length > 0) {
-        this.openViewModal(existingReceipts[0]);
+      const hasReceipts = this.payments().some(p => p.soNumber.toUpperCase() === targetSo);
+      if (hasReceipts && this.getSoRef(targetSo)) {
+        this.openManagePayments(targetSo);
       } else if (this.getSoRef(targetSo)) {
         this.openAddModalForOrder(targetSo);
       }
@@ -303,6 +392,24 @@ export class OrderPaymentComponent implements OnInit {
     }
   }
 
+  soStatusBadgeClass(status: SoPaymentStatus): string {
+    switch (status) {
+      case 'Unpaid':            return 'so-status-unpaid';
+      case 'Partially Paid':    return 'so-status-partial';
+      case 'Awaiting Clearing': return 'so-status-awaiting';
+      case 'Paid':              return 'so-status-paid';
+    }
+  }
+
+  soStatusIcon(status: SoPaymentStatus): string {
+    switch (status) {
+      case 'Unpaid':            return 'bi-circle';
+      case 'Partially Paid':    return 'bi-circle-half';
+      case 'Awaiting Clearing': return 'bi-hourglass-split';
+      case 'Paid':              return 'bi-check-circle-fill';
+    }
+  }
+
   statusBadgeClass(status: OrderPaymentStatus): string {
     switch (status) {
       case 'Completed':        return 'pay-status-completed';
@@ -341,16 +448,6 @@ export class OrderPaymentComponent implements OnInit {
     this.currentPage.set(1);
   }
 
-  setSoFilter(soNum: string): void {
-    this.soFilter.set(soNum);
-    this.currentPage.set(1);
-  }
-
-  setMethodFilter(method: string): void {
-    this.methodFilter.set(method);
-    this.currentPage.set(1);
-  }
-
   setStatusFilter(status: string): void {
     this.statusFilter.set(status);
     this.currentPage.set(1);
@@ -358,10 +455,7 @@ export class OrderPaymentComponent implements OnInit {
 
   // ── Record / Edit Payment Modal Actions ───────────────────────────────────
   openAddModal(): void {
-    const candidateSo =
-      this.soFilter() !== 'All'
-        ? this.soFilter()
-        : this.searchQuery().trim().toUpperCase();
+    const candidateSo = this.searchQuery().trim().toUpperCase();
     const preselect =
       candidateSo && this.getSoRef(candidateSo) && this.soRemainingBalance(candidateSo) > 0
         ? candidateSo
@@ -381,7 +475,14 @@ export class OrderPaymentComponent implements OnInit {
 
   recordNextInstallment(soNumber: string): void {
     this.closeViewModal();
+    this.returnToSo = soNumber;
     this.openAddModalForOrder(soNumber);
+  }
+
+  editFromLedger(payment: OrderPayment): void {
+    this.closeViewModal();
+    this.returnToSo = payment.soNumber;
+    this.openEditModal(payment);
   }
 
   openEditModal(payment: OrderPayment): void {
@@ -403,6 +504,11 @@ export class OrderPaymentComponent implements OnInit {
 
   closeModal(): void {
     this.showModal.set(false);
+    const so = this.returnToSo;
+    this.returnToSo = null;
+    if (so) {
+      this.openManagePayments(so, this.highlightedReceipts());
+    }
   }
 
   resetForm(): void {
@@ -503,9 +609,6 @@ export class OrderPaymentComponent implements OnInit {
     this.payments.update(list =>
       list.map(p => (p.id === payment.id ? { ...p, status: 'Completed' } : p))
     );
-    if (this.viewingPayment()?.id === payment.id) {
-      this.viewingPayment.set({ ...payment, status: 'Completed' });
-    }
   }
 
   deletePayment(payment: OrderPayment): void {
@@ -518,11 +621,15 @@ export class OrderPaymentComponent implements OnInit {
     if (this.currentPage() > this.totalPages()) {
       this.currentPage.set(this.totalPages());
     }
+    if (this.ledgerPage() > this.ledgerTotalPages()) {
+      this.ledgerPage.set(this.ledgerTotalPages());
+    }
   }
 
-  // ── View Payment & SO Ledger Modal Actions ────────────────────────────────
-  openViewModal(payment: OrderPayment): void {
-    this.viewingPayment.set(payment);
+  // ── Manage Payments (per Sales Order) Modal Actions ───────────────────────
+  openManagePayments(soNumber: string, highlight: string[] = []): void {
+    this.viewingSo.set(soNumber);
+    this.highlightedReceipts.set(highlight);
     this.ledgerPage.set(1);
     this.showViewModal.set(true);
   }
@@ -531,35 +638,27 @@ export class OrderPaymentComponent implements OnInit {
     this.showViewModal.set(false);
   }
 
-  soPaymentHistory(): OrderPayment[] {
-    const vp = this.viewingPayment();
-    if (!vp) return [];
-    return this.payments().filter(p => p.soNumber === vp.soNumber);
-  }
-
   ledgerTotalPages(): number {
-    return Math.max(1, Math.ceil(this.soPaymentHistory().length / this.ledgerPageSize()));
+    return Math.max(1, Math.ceil(this.ledgerRows().length / this.ledgerPageSize()));
   }
 
   ledgerPageNumbers(): number[] {
     return Array.from({ length: this.ledgerTotalPages() }, (_, i) => i + 1);
   }
 
-  pagedSoPaymentHistory(): OrderPayment[] {
-    const list = this.soPaymentHistory();
+  pagedLedgerRows(): LedgerRow[] {
     const size = this.ledgerPageSize();
     const start = (this.ledgerPage() - 1) * size;
-    return list.slice(start, start + size);
+    return this.ledgerRows().slice(start, start + size);
   }
 
   ledgerShowingFrom(): number {
-    const len = this.soPaymentHistory().length;
+    const len = this.ledgerRows().length;
     return len === 0 ? 0 : (this.ledgerPage() - 1) * this.ledgerPageSize() + 1;
   }
 
   ledgerShowingTo(): number {
-    const len = this.soPaymentHistory().length;
-    return Math.min(this.ledgerPage() * this.ledgerPageSize(), len);
+    return Math.min(this.ledgerPage() * this.ledgerPageSize(), this.ledgerRows().length);
   }
 
   goToLedgerPage(page: number): void {
