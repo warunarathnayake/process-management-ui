@@ -54,6 +54,15 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
   private ceiling = Infinity;
   private lastHostSize = '';
 
+  /**
+   * Once the user moves to another page (or a filter resets the page), the
+   * page size only shrinks on overflow and never grows until the table area is
+   * resized. Otherwise a short last page would enlarge the page size and jump
+   * the user back to an earlier page.
+   */
+  private growLocked = false;
+  private lastPage?: number;
+
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
       this.resizeObserver = new ResizeObserver(() => this.schedule());
@@ -103,10 +112,15 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
 
     // A new window/panel size may fit more rows again: lift the overflow ceiling.
     const hostSize = `${el.clientWidth}x${available}`;
+    const page = this.currentPage?.();
     if (hostSize !== this.lastHostSize) {
       this.lastHostSize = hostSize;
       this.ceiling = Infinity;
+      this.growLocked = false;
+    } else if (page !== this.lastPage) {
+      this.growLocked = true;
     }
+    this.lastPage = page;
 
     const thead = el.querySelector('thead') as HTMLElement | null;
     const headerHeight = thead ? thead.getBoundingClientRect().height : 0;
@@ -132,6 +146,9 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
       }
       rows = fitted;
       this.ceiling = Math.max(this.minRows, fitted);
+    } else if (this.growLocked) {
+      // Rows fit and the user has navigated: keep the page size stable.
+      return;
     } else {
       // Fill the free space below the rendered rows with rows of average height.
       rows = heights.length + Math.floor((bodySpace - used) / avgRowHeight);
@@ -146,6 +163,7 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
         // Keep the first visible record on screen after the page size changes.
         const firstIndex = (this.currentPage() - 1) * oldSize;
         this.currentPage.set(Math.floor(firstIndex / rows) + 1);
+        this.lastPage = this.currentPage();
       }
       this.pageSize.set(rows);
     });
