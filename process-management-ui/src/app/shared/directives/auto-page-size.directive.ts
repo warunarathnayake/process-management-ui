@@ -45,26 +45,50 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
   @Input('autoPageSizeMin') minRows = 1;
 
   private resizeObserver?: ResizeObserver;
+  private mutationObserver?: MutationObserver;
+  private observedTable: HTMLTableElement | null = null;
   private frame = 0;
-  private lastRowHeight = 0;
+  private lastAvgRowHeight = 0;
+
+  /** Largest row count that fitted without overflow at the current host size (prevents grow/shrink loops). */
+  private ceiling = Infinity;
+  private lastHostSize = '';
 
   ngAfterViewInit(): void {
     this.zone.runOutsideAngular(() => {
       this.resizeObserver = new ResizeObserver(() => this.schedule());
       this.resizeObserver.observe(this.host.nativeElement);
+      this.observeTable();
 
-      // Also observe the table so a newly rendered row height is picked up.
-      const table = this.host.nativeElement.querySelector('table');
-      if (table) {
-        this.resizeObserver.observe(table);
-      }
+      // Rows (and whole tables under *ngIf, e.g. tab switches) are added/removed
+      // without the host changing size, so watch the DOM as well.
+      this.mutationObserver = new MutationObserver(() => {
+        this.observeTable();
+        this.schedule();
+      });
+      this.mutationObserver.observe(this.host.nativeElement, { childList: true, subtree: true });
+
       this.schedule();
     });
   }
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
+    this.mutationObserver?.disconnect();
     cancelAnimationFrame(this.frame);
+  }
+
+  /** Observe the current table so a change in rendered row heights is picked up. */
+  private observeTable(): void {
+    const table = this.host.nativeElement.querySelector('table');
+    if (table === this.observedTable) return;
+    if (this.observedTable) {
+      this.resizeObserver?.unobserve(this.observedTable);
+    }
+    this.observedTable = table;
+    if (table) {
+      this.resizeObserver?.observe(table);
+    }
   }
 
   private schedule(): void {
@@ -77,15 +101,43 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
     const available = el.clientHeight;
     if (available <= 0) return;
 
+    // A new window/panel size may fit more rows again: lift the overflow ceiling.
+    const hostSize = `${el.clientWidth}x${available}`;
+    if (hostSize !== this.lastHostSize) {
+      this.lastHostSize = hostSize;
+      this.ceiling = Infinity;
+    }
+
     const thead = el.querySelector('thead') as HTMLElement | null;
     const headerHeight = thead ? thead.getBoundingClientRect().height : 0;
-
-    const rowHeight = this.measureRowHeight();
-    const bodySpace = available - headerHeight;
-
     // Small tolerance (1px) to avoid sub-pixel rounding causing an overflow.
-    const rows = Math.max(this.minRows, Math.floor((bodySpace - 1) / rowHeight));
+    const bodySpace = available - headerHeight - 1;
 
+    const heights = this.dataRowHeights();
+    const used = heights.reduce((sum, h) => sum + h, 0);
+    if (heights.length) {
+      this.lastAvgRowHeight = used / heights.length;
+    }
+    const avgRowHeight = this.lastAvgRowHeight || this.fallbackRowHeight;
+
+    let rows: number;
+    if (used > bodySpace) {
+      // Rendered rows overflow: keep only those that fully fit.
+      let fitted = 0;
+      let total = 0;
+      for (const h of heights) {
+        if (total + h > bodySpace) break;
+        total += h;
+        fitted++;
+      }
+      rows = fitted;
+      this.ceiling = Math.max(this.minRows, fitted);
+    } else {
+      // Fill the free space below the rendered rows with rows of average height.
+      rows = heights.length + Math.floor((bodySpace - used) / avgRowHeight);
+    }
+
+    rows = Math.max(this.minRows, Math.min(rows, this.ceiling));
     if (rows === this.pageSize()) return;
 
     this.zone.run(() => {
@@ -99,17 +151,12 @@ export class AutoPageSizeDirective implements AfterViewInit, OnDestroy {
     });
   }
 
-  /** Tallest rendered data row (ignores the empty-state row with colspan). */
-  private measureRowHeight(): number {
-    const rows = Array.from(
+  /** Heights of the rendered data rows (ignores the empty-state row with colspan). */
+  private dataRowHeights(): number[] {
+    return Array.from(
       this.host.nativeElement.querySelectorAll<HTMLTableRowElement>('tbody > tr')
-    ).filter(tr => !tr.querySelector('td[colspan]'));
-
-    const measured = rows.reduce((max, tr) => Math.max(max, tr.getBoundingClientRect().height), 0);
-    if (measured > 0) {
-      this.lastRowHeight = Math.ceil(measured);
-    }
-    return this.lastRowHeight || this.fallbackRowHeight;
+    )
+      .filter(tr => !tr.querySelector('td[colspan]'))
+      .map(tr => tr.getBoundingClientRect().height);
   }
 }
-
