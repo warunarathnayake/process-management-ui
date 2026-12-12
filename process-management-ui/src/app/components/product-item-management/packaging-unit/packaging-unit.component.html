@@ -331,42 +331,25 @@
             </select>
           </div>
         </div>
-
-        <!-- Status -->
-        <div class="mb-2">
-          <label class="form-label form-label-sm d-block">Status</label>
-          <div class="d-flex align-items-center gap-4 pt-1">
-            <div class="form-check form-check-inline mb-0">
-              <input
-                class="form-check-input"
-                type="radio"
-                name="packagingUnitStatus"
-                id="statusPackagingActive"
-                value="Active"
-                [(ngModel)]="formData.status"
-              />
-              <label class="form-check-label" for="statusPackagingActive">Active</label>
-            </div>
-            <div class="form-check form-check-inline mb-0">
-              <input
-                class="form-check-input"
-                type="radio"
-                name="packagingUnitStatus"
-                id="statusPackagingInactive"
-                value="Inactive"
-                [(ngModel)]="formData.status"
-              />
-              <label class="form-check-label" for="statusPackagingInactive">Inactive</label>
-            </div>
-          </div>
-          <p class="modal-field-desc mt-2 mb-0">
-            {{ formData.status === 'Active' ? 'Active packaging units can be assigned to products in the catalog.' : 'Inactive packaging units cannot be assigned to new products.' }}
-          </p>
-        </div>
       </div>
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="packagingStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="packagingStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Can be assigned to products' : 'Not assigned to new products' }}</span>
+          </label>
+        </div>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>

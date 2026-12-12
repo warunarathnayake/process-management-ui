@@ -240,38 +240,23 @@
             </select>
           </div>
         </div>
-        <div class="mb-3">
-          <label class="form-label form-label-sm d-block">Status</label>
-          <div class="d-flex align-items-center gap-4 pt-1">
-            <div class="form-check form-check-inline mb-0">
-              <input
-                class="form-check-input"
-                type="radio"
-                name="userStatus"
-                id="statusActive"
-                value="Active"
-                [(ngModel)]="formData.status"
-              />
-              <label class="form-check-label" for="statusActive">Active</label>
-            </div>
-            <div class="form-check form-check-inline mb-0">
-              <input
-                class="form-check-input"
-                type="radio"
-                name="userStatus"
-                id="statusInactive"
-                value="Inactive"
-                [(ngModel)]="formData.status"
-              />
-              <label class="form-check-label" for="statusInactive">Inactive</label>
-            </div>
-          </div>
-          <p class="modal-field-desc mt-2 mb-0">
-            {{ formData.status === 'Active' ? 'Active users can log in and access system features.' : 'Inactive users are disabled from logging in.' }}
-          </p>
-        </div>
       </div>
       <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="userStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="userStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Can log in' : 'Cannot log in' }}</span>
+          </label>
+        </div>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>

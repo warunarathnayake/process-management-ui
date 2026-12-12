@@ -497,38 +497,6 @@
               <input type="date" class="form-control form-control-sm" [(ngModel)]="formData.effectiveDate" />
             </div>
           </div>
-
-          <!-- Status -->
-          <div class="col-md-6">
-            <label class="form-label form-label-sm d-block">Status</label>
-            <div class="d-flex align-items-center gap-4 pt-1">
-              <div class="form-check form-check-inline mb-0">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="pricingStatus"
-                  id="statusPricingActive"
-                  value="Active"
-                  [(ngModel)]="formData.status"
-                />
-                <label class="form-check-label" for="statusPricingActive">Active</label>
-              </div>
-              <div class="form-check form-check-inline mb-0">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="pricingStatus"
-                  id="statusPricingInactive"
-                  value="Inactive"
-                  [(ngModel)]="formData.status"
-                />
-                <label class="form-check-label" for="statusPricingInactive">Inactive</label>
-              </div>
-            </div>
-            <p class="modal-field-desc mt-2 mb-0">
-              {{ formData.status === 'Active' ? 'Active prices apply on sales orders from the effective date.' : 'Inactive prices are ignored when creating new sales orders.' }}
-            </p>
-          </div>
         </div>
 
         <!-- Form B: Private Label Price -->
@@ -603,44 +571,42 @@
               <input type="date" class="form-control form-control-sm" [(ngModel)]="plFormData.effectiveFrom" />
             </div>
           </div>
-
-          <!-- Status -->
-          <div class="col-md-6">
-            <label class="form-label form-label-sm d-block">Status</label>
-            <div class="d-flex align-items-center gap-4 pt-1">
-              <div class="form-check form-check-inline mb-0">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="plPricingStatus"
-                  id="statusPlPricingActive"
-                  value="Active"
-                  [(ngModel)]="plFormData.status"
-                />
-                <label class="form-check-label" for="statusPlPricingActive">Active</label>
-              </div>
-              <div class="form-check form-check-inline mb-0">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="plPricingStatus"
-                  id="statusPlPricingInactive"
-                  value="Inactive"
-                  [(ngModel)]="plFormData.status"
-                />
-                <label class="form-check-label" for="statusPlPricingInactive">Inactive</label>
-              </div>
-            </div>
-            <p class="modal-field-desc mt-2 mb-0">
-              {{ plFormData.status === 'Active' ? 'Active contract prices apply for this private label brand.' : 'Inactive contract prices are ignored on new client orders.' }}
-            </p>
-          </div>
         </div>
 
       </div>
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0" *ngIf="activeTab() !== 'private-label'">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="pricingStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="pricingStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Applies to sales orders from the effective date' : 'Ignored on new sales orders' }}</span>
+          </label>
+        </div>
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0" *ngIf="activeTab() === 'private-label'">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="plPricingStatusSwitch"
+            [checked]="plFormData.status === 'Active'"
+            (change)="plFormData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="plPricingStatusSwitch">
+            {{ plFormData.status }}
+            <span class="status-hint">· {{ plFormData.status === 'Active' ? 'Applies to this brand\'s client orders' : 'Ignored on new client orders' }}</span>
+          </label>
+        </div>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>
