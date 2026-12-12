@@ -347,43 +347,26 @@
               </button>
             </div>
           </div>
-
-          <!-- Status -->
-          <div class="col-12">
-            <label class="form-label form-label-sm d-block">Status</label>
-            <div class="d-flex align-items-center gap-4 pt-1">
-              <div class="form-check form-check-inline mb-0">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="supplierStatus"
-                  id="statusSupplierActive"
-                  value="Active"
-                  [(ngModel)]="formData.status"
-                />
-                <label class="form-check-label" for="statusSupplierActive">Active</label>
-              </div>
-              <div class="form-check form-check-inline mb-0">
-                <input
-                  class="form-check-input"
-                  type="radio"
-                  name="supplierStatus"
-                  id="statusSupplierInactive"
-                  value="Inactive"
-                  [(ngModel)]="formData.status"
-                />
-                <label class="form-check-label" for="statusSupplierInactive">Inactive</label>
-              </div>
-            </div>
-            <p class="modal-field-desc mt-2 mb-0">
-              {{ formData.status === 'Active' ? 'Active suppliers can be selected when creating new purchase orders.' : 'Inactive suppliers cannot be selected for new purchase orders.' }}
-            </p>
-          </div>
         </div>
       </div>
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="supplierStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="supplierStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Selectable on purchase orders' : 'Not selectable on new purchase orders' }}</span>
+          </label>
+        </div>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>

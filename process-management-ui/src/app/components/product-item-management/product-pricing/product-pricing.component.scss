@@ -470,3 +470,5 @@
 .change-up { color: #15803d; font-weight: 600; }
 .change-down { color: #dc2626; font-weight: 600; }
 
+// Active / Inactive switch in the modal footer.
+@include pms-status-switch;

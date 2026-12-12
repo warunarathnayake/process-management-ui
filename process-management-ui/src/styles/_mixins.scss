@@ -158,3 +158,56 @@
     margin-top: 0.1rem;
   }
 }
+
+// Active / Inactive status switch: its own row in the modal footer, above the buttons.
+// Usage (component stylesheet, top level): @include pms-status-switch;
+@mixin pms-status-switch {
+  .modal-footer .form-check.status-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-left: 0;
+    // Own row above the buttons, so Reset / Save never split across lines.
+    flex: 0 0 100%;
+    margin: 0 0 0.35rem;
+
+    .form-check-input {
+      float: none;
+      width: 2.25em;
+      height: 1.25em;
+      margin: 0;
+      cursor: pointer;
+      border: 1.5px solid #94a3b8;
+      border-radius: 2em;
+
+      &:focus {
+        border-color: $dark-primary;
+        box-shadow: $focus-ring;
+      }
+
+      // Keep the knob grey (Bootstrap turns it blue on focus).
+      &:focus:not(:checked) {
+        --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%2394a3b8'/%3e%3c/svg%3e");
+      }
+
+      &:checked {
+        background-color: $dark-primary;
+        border-color: $dark-primary;
+      }
+    }
+
+    .form-check-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: $dark-primary;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .status-hint {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: $dark-muted;
+    }
+  }
+}

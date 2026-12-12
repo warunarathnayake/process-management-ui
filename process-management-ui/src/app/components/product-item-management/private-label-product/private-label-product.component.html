@@ -281,42 +281,25 @@
             />
           </div>
         </div>
-
-        <!-- Status -->
-        <div class="mb-2">
-          <label class="form-label form-label-sm d-block">Status</label>
-          <div class="d-flex align-items-center gap-4 pt-1">
-            <div class="form-check form-check-inline mb-0">
-              <input
-                class="form-check-input"
-                type="radio"
-                name="privateLabelStatus"
-                id="statusPrivateLabelActive"
-                value="Active"
-                [(ngModel)]="formData.status"
-              />
-              <label class="form-check-label" for="statusPrivateLabelActive">Active</label>
-            </div>
-            <div class="form-check form-check-inline mb-0">
-              <input
-                class="form-check-input"
-                type="radio"
-                name="privateLabelStatus"
-                id="statusPrivateLabelInactive"
-                value="Inactive"
-                [(ngModel)]="formData.status"
-              />
-              <label class="form-check-label" for="statusPrivateLabelInactive">Inactive</label>
-            </div>
-          </div>
-          <p class="modal-field-desc mt-2 mb-0">
-            {{ formData.status === 'Active' ? 'Active private label mappings can be used in customer sales orders.' : 'Inactive private label mappings are archived from new sales orders.' }}
-          </p>
-        </div>
       </div>
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="privateLabelStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="privateLabelStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Usable on sales orders' : 'Not used on new sales orders' }}</span>
+          </label>
+        </div>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>

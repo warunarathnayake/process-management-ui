@@ -607,7 +607,7 @@
           </div>
 
           <!-- Product Type (General vs Private Label) -->
-          <div class="col-md-6 pt-1">
+          <div class="col-12 pt-1">
             <div class="radio-config-box h-100">
               <div class="d-flex align-items-center justify-content-between gap-3">
                 <label class="form-label form-label-sm mb-0">
@@ -645,51 +645,26 @@
               </p>
             </div>
           </div>
-
-          <!-- Product Status -->
-          <div class="col-md-6 pt-1">
-            <div class="radio-config-box h-100">
-              <div class="d-flex align-items-center justify-content-between gap-3">
-                <label class="form-label form-label-sm mb-0">
-                  <i class="bi bi-toggle-on me-1 text-muted"></i>Product Status
-                </label>
-                <div class="d-flex align-items-center gap-3">
-                  <div class="form-check form-check-inline mb-0">
-                    <input
-                      class="form-check-input"
-                      type="radio"
-                      name="productStatus"
-                      id="statusProductActive"
-                      value="Active"
-                      [(ngModel)]="formData.status"
-                    />
-                    <label class="form-check-label" for="statusProductActive">Active</label>
-                  </div>
-                  <div class="form-check form-check-inline mb-0">
-                    <input
-                      class="form-check-input"
-                      type="radio"
-                      name="productStatus"
-                      id="statusProductInactive"
-                      value="Inactive"
-                      [(ngModel)]="formData.status"
-                    />
-                    <label class="form-check-label" for="statusProductInactive">Inactive</label>
-                  </div>
-                </div>
-              </div>
-              <p class="modal-field-desc mt-1 mb-0">
-                {{ formData.status === 'Active'
-                  ? 'Available in the active sales catalog.'
-                  : 'Hidden from the active sales catalog.' }}
-              </p>
-            </div>
-          </div>
         </div>
       </div>
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-3 pt-1 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="productStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="productStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Shown in the sales catalog' : 'Hidden from the sales catalog' }}</span>
+          </label>
+        </div>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
           <i class="bi bi-arrow-counterclockwise"></i> Reset
         </button>
