@@ -117,8 +117,8 @@
             <!-- Net Total -->
             <td class="text-end">
               <div class="fw-bold text-black">{{ orderTotal(so) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
-              <div class="sub-text text-muted" *ngIf="so.discountPercent > 0">
-                Sub {{ orderSubtotal(so) | currency:'Rs. ':'symbol':'1.2-2' }} · {{ so.discountPercent }}% disc.
+              <div class="sub-text text-muted text-nowrap" *ngIf="orderDiscount(so) > 0">
+                -{{ orderDiscount(so) | currency:'Rs. ':'symbol':'1.2-2' }} disc.
               </div>
             </td>
 
@@ -332,6 +332,7 @@
                 type="text"
                 class="form-control form-control-sm readonly-input"
                 [value]="formDiscountLabel()"
+                [title]="formDiscountLabel()"
                 readonly
                 tabindex="-1"
               />
@@ -442,6 +443,13 @@
                     <!-- Line Total -->
                     <td class="text-end fw-semibold text-black">
                       {{ (item.quantity || 0) * (item.unitPrice || 0) | currency:'Rs. ':'symbol':'1.2-2' }}
+                      <div
+                        class="sub-text line-disc"
+                        *ngIf="formLineDiscount(lineIndex(idx)) as ld"
+                        [class.invisible]="ld.percent <= 0"
+                        [title]="ld.schemeName || ''">
+                        -{{ ld.percent }}% {{ ld.schemeName }}
+                      </div>
                     </td>
 
                     <!-- Remove -->
@@ -654,8 +662,8 @@
           <div class="metric-card rounded-3">
             <div class="metric-label text-muted text-truncate">Order Discount</div>
             <div class="fw-bold text-black metric-value text-truncate">{{ orderDiscount(vso) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
-            <div class="sub-text text-muted text-truncate">
-              {{ vso.discountPercent > 0 ? (vso.discountPercent + '% · ' + (vso.discountScheme || 'Scheme')) : '0% · Standard Pricing' }}
+            <div class="sub-text text-muted text-truncate" [title]="orderDiscountLabel(vso)">
+              {{ orderDiscountLabel(vso) }}
             </div>
           </div>
           <div class="metric-card rounded-3">
@@ -695,7 +703,12 @@
                     <td class="text-truncate" [title]="item.pack">{{ item.pack }}</td>
                     <td class="text-end fw-semibold">{{ item.quantity | number }} units</td>
                     <td class="text-end">{{ item.unitPrice | currency:'Rs. ':'symbol':'1.2-2' }}</td>
-                    <td class="text-end fw-bold">{{ item.quantity * item.unitPrice | currency:'Rs. ':'symbol':'1.2-2' }}</td>
+                    <td class="text-end fw-bold">
+                      {{ item.quantity * item.unitPrice | currency:'Rs. ':'symbol':'1.2-2' }}
+                      <div class="sub-text line-disc text-truncate" *ngIf="(item.discountPercent ?? 0) > 0" [title]="item.discountScheme || ''">
+                        -{{ item.discountPercent }}% {{ item.discountScheme }}
+                      </div>
+                    </td>
                   </tr>
                 </tbody>
               </table>
