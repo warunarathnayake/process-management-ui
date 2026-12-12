@@ -276,14 +276,21 @@
 
           <!-- Customer -->
           <div class="field-span-5">
-            <label class="form-label form-label-sm">Customer</label>
+            <label class="form-label form-label-sm d-inline-flex w-100 align-items-center justify-content-between">
+              <span>Customer</span>
+              <button type="button" class="label-link" (click)="openNewCustomerModal()">
+                <i class="bi bi-plus-circle"></i> New customer
+              </button>
+            </label>
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-people"></i></span>
               <select
                 class="form-select form-select-sm"
+                [class.is-placeholder]="!formData.customerCode"
                 [(ngModel)]="formData.customerCode"
                 (ngModelChange)="onCustomerChange($event)">
-                <option *ngFor="let c of customersCatalog" [value]="c.code">{{ c.name }} ({{ c.code }})</option>
+                <option value="" disabled>Select customer…</option>
+                <option *ngFor="let c of selectableCustomers" [value]="c.code">{{ c.name }} ({{ c.code }})</option>
               </select>
             </div>
           </div>
@@ -783,3 +790,11 @@
   </div>
 </div>
 <div class="modal-backdrop fade show" *ngIf="showViewModal()" (click)="closeViewModal()"></div>
+
+<!-- New Customer (shared Customer Directory form, stacked over the order form) -->
+<app-customer-form-modal
+  *ngIf="showCustomerModal()"
+  [stacked]="true"
+  (saved)="onNewCustomerSaved($event)"
+  (closed)="showCustomerModal.set(false)">
+</app-customer-form-modal>

@@ -1,0 +1,135 @@
+@import 'variables';
+@import 'mixins';
+
+// Drawn above another open modal (e.g. the Sales Order form).
+.modal.modal-stacked {
+  z-index: 1075;
+}
+
+.modal-backdrop.modal-stacked {
+  z-index: 1070;
+}
+
+// ── Native Bootstrap Modal Customization ─────────────────────────────────────
+.modal-content {
+  border-radius: 12px;
+  background-color: $bg-surface;
+
+  .modal-title {
+    color: $dark-primary;
+  }
+
+  .modal-subtitle {
+    font-size: 0.8125rem;
+    color: $dark-muted;
+  }
+
+  .modal-field-desc {
+    font-size: 0.775rem;
+    color: $dark-muted;
+  }
+
+  .form-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: $dark-primary;
+    margin-bottom: 0.35rem;
+  }
+
+  .input-group-text {
+    background-color: $bg-surface-subtle;
+    border-color: $border-color;
+    color: $dark-secondary;
+    font-size: 0.85rem;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+
+  .form-control,
+  .form-select {
+    @include pms-form-control;
+  }
+
+  .form-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-right: 0;
+
+    .form-check-input {
+      --bs-form-check-bg: #ffffff;
+      background-color: #ffffff;
+      border: 1.5px solid #94a3b8;
+      cursor: pointer;
+      margin-top: 0;
+      float: none;
+
+      &:focus {
+        border-color: $dark-primary;
+        box-shadow: $focus-ring;
+      }
+
+      &:checked {
+        background-color: $dark-primary;
+        border-color: $dark-primary;
+      }
+    }
+
+    .form-check-label {
+      color: $dark-primary;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+  }
+
+  .input-group:focus-within {
+    .input-group-text {
+      border-color: $dark-primary;
+      background-color: $bg-surface;
+      color: $dark-primary;
+    }
+
+    .form-control,
+    .form-select {
+      border-color: $dark-primary;
+      background-color: $bg-surface;
+      color: $dark-primary;
+      box-shadow: $focus-ring;
+    }
+  }
+
+  .modal-btn.modal-btn-wide {
+    width: auto;
+    padding-inline: 0.9rem;
+  }
+
+  .modal-btn {
+    width: 105px;
+    min-width: 105px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    background-color: transparent;
+    border-color: $dark-primary;
+    color: $dark-primary;
+    font-weight: 500;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+    &:hover {
+      background-color: $dark-primary;
+      border-color: $dark-primary;
+      color: #ffffff;
+    }
+
+    &:active {
+      background-color: $dark-active;
+      border-color: $dark-active;
+      color: #ffffff;
+    }
+  }
+}
+
+// Active / Inactive switch in the modal footer.
+@include pms-status-switch;

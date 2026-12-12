@@ -1,0 +1,235 @@
+<div class="customer-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-people-fill me-2 text-black-50"></i>Customer Directory
+      </h4>
+      <p class="page-subtitle mb-0">Manage customers and their contact details</p>
+    </div>
+    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+      <i class="bi bi-person-plus me-1"></i> Add Customer
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <!-- Search Input -->
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true">
+        <i class="bi bi-search"></i>
+      </span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        placeholder="Search customers by name, code, contact, email, phone, or location…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button
+        *ngIf="searchQuery()"
+        type="button"
+        class="btn btn-link btn-sm search-clear-btn"
+        (click)="onSearch('')"
+        title="Clear search">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <!-- Customer Type Filter -->
+    <div class="category-filter">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="typeFilter()"
+        (ngModelChange)="setTypeFilter($event)">
+        <option value="All">All Customer Types</option>
+        <option *ngFor="let t of customerTypes" [value]="t">{{ t }}</option>
+      </select>
+    </div>
+
+    <!-- Status Filter Buttons -->
+    <div class="btn-group status-filter" role="group">
+      <button
+        *ngFor="let s of ['All', 'Active', 'Inactive']"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === s"
+        (click)="setStatusFilter(s)"
+      >{{ s }}</button>
+    </div>
+  </div>
+
+  <!-- Customers Table -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+      <table class="table table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 50px;">#</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Type</th>
+            <th scope="col">Contact Person</th>
+            <th scope="col">Phone</th>
+            <th scope="col" title="Date of the customer's first confirmed order">Joined</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Empty State -->
+          <tr *ngIf="filteredCustomers().length === 0">
+            <td colspan="8" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No customers found matching your criteria.
+            </td>
+          </tr>
+
+          <!-- Customer Rows -->
+          <tr *ngFor="let c of paginatedCustomers(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <!-- Customer Name & Code -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="avatar">
+                  <i class="bi" [class.bi-person]="c.customerType === 'Individual'" [class.bi-shop]="c.customerType !== 'Individual'"></i>
+                </div>
+                <div class="d-flex flex-column name-wrap">
+                  <span class="fw-medium text-black ellipsis-name" [title]="c.name">{{ c.name }}</span>
+                  <span class="code-text text-muted">{{ c.code }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Type -->
+            <td>
+              <span class="category-chip" [title]="c.customerType">{{ c.customerType }}</span>
+            </td>
+
+            <!-- Contact Person & Email -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="text-black fw-medium">{{ c.contactPerson }}</span>
+                <a class="email-link ellipsis-name" [href]="'mailto:' + c.email" [title]="c.email">{{ c.email }}</a>
+              </div>
+            </td>
+
+            <!-- Phone -->
+            <td>
+              <span class="text-black text-nowrap">{{ c.phone }}</span>
+            </td>
+
+            <!-- Joined (first order date) -->
+            <td>
+              <ng-container *ngIf="joinedDate(c) as joined; else noOrders">
+                <span class="text-black text-nowrap">{{ joined | date:'dd MMM yyyy' }}</span>
+              </ng-container>
+              <ng-template #noOrders><span class="text-muted text-nowrap small">No orders yet</span></ng-template>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span
+                class="status-badge"
+                [class.status-active]="c.status === 'Active'"
+                [class.status-inactive]="c.status === 'Inactive'"
+                (click)="toggleStatus(c)"
+                title="Click to toggle status"
+              >
+                <i class="bi" [class.bi-check-circle-fill]="c.status === 'Active'" [class.bi-x-circle-fill]="c.status === 'Inactive'"></i>
+                {{ c.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center text-nowrap">
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Place Order"
+                [disabled]="c.status !== 'Active'"
+                (click)="placeOrder(c.code)">
+                <i class="bi bi-cart-plus fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Edit Customer"
+                (click)="openEditModal(c)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-danger"
+                aria-label="Delete Customer"
+                (click)="deleteCustomer(c)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between gap-3">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredCustomers().length }} customers
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item">
+          <i class="bi bi-cart-plus text-secondary"></i> Place Order
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-pencil-square text-secondary"></i> Edit Customer
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-trash3 text-danger"></i> Delete Customer
+        </span>
+      </div>
+
+      <nav aria-label="Customers pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() - 1)"
+              [disabled]="currentPage() === 1"
+              aria-label="Previous">
+              Previous
+            </button>
+          </li>
+          <li
+            *ngFor="let p of pageNumbers()"
+            class="page-item"
+            [class.active]="currentPage() === p"
+            [class.disabled]="p === null">
+            <button *ngIf="p !== null; else pageGap" type="button" class="page-link" (click)="goToPage(p)"
+                    [attr.aria-current]="currentPage() === p ? 'page' : null">{{ p }}</button>
+            <ng-template #pageGap><span class="page-link page-gap" aria-hidden="true">…</span></ng-template>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() + 1)"
+              [disabled]="currentPage() === totalPages()"
+              aria-label="Next">
+              Next
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+</div>
+
+<!-- Add / Edit Customer Modal (shared with Sales Orders) -->
+<app-customer-form-modal
+  *ngIf="showModal()"
+  [customer]="selectedCustomer()"
+  [allowPlaceOrder]="true"
+  (saved)="onCustomerSaved($event)"
+  (closed)="closeModal()">
+</app-customer-form-modal>

@@ -75,6 +75,16 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'customers',
+        loadComponent: () =>
+          import('./components/customer-management/customer/customer.component').then(m => m.CustomerComponent)
+      },
+      {
+        path: 'customer',
+        redirectTo: 'customers',
+        pathMatch: 'full'
+      },
+      {
         path: 'purchase-orders',
         loadComponent: () =>
           import('./components/supplier-procurement/purchase-order/purchase-order.component').then(m => m.PurchaseOrderComponent)
