@@ -26,9 +26,18 @@
   width: 260px;
   min-width: 260px;
   min-height: 0;
+  // Menu still scrolls (wheel / trackpad / keyboard) on short windows,
+  // but without visible scrollbars; never scroll sideways.
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;          // Firefox
+  -ms-overflow-style: none;       // legacy Edge
   background-color: $theme-bg;
   border: none;
+
+  &::-webkit-scrollbar {          // Chrome, Safari, Edge
+    display: none;
+  }
 }
 
 // Panel is a flex column so routed pages can stretch to fill the height.
