@@ -2,6 +2,7 @@ import { Component, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
+import { pageWindow } from '../../../shared/utils/pagination';
 
 export type PurchaseOrderStatus =
   | 'Draft'
@@ -361,9 +362,7 @@ export class PurchaseOrderComponent {
     Math.max(1, Math.ceil(this.filteredOrders().length / this.pageSize()))
   );
 
-  pageNumbers = computed(() =>
-    Array.from({ length: this.totalPages() }, (_, i) => i + 1)
-  );
+  pageNumbers = computed(() => pageWindow(this.currentPage(), this.totalPages()));
 
   paginatedOrders = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize();

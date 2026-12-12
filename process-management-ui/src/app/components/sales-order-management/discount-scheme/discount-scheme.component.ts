@@ -11,6 +11,7 @@ import {
   SalesOrderStoreService,
   SchemeCondition
 } from '../sales-order-store.service';
+import { pageWindow } from '../../../shared/utils/pagination';
 
 /** Editable copy of a condition (all fields present for form binding). */
 export interface ConditionForm {
@@ -129,9 +130,7 @@ export class DiscountSchemeComponent {
     Math.max(1, Math.ceil(this.filteredSchemes().length / this.pageSize()))
   );
 
-  pageNumbers = computed(() =>
-    Array.from({ length: this.totalPages() }, (_, i) => i + 1)
-  );
+  pageNumbers = computed(() => pageWindow(this.currentPage(), this.totalPages()));
 
   paginatedSchemes = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize();

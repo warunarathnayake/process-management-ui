@@ -160,7 +160,7 @@
     </div>
 
     <!-- Table Footer with Legend & Pagination -->
-    <div class="table-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="table-footer d-flex align-items-center justify-content-between gap-3">
       <span class="text-black-50 small">
         Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredOrders().length }} sales orders
       </span>
@@ -194,13 +194,10 @@
           <li
             *ngFor="let page of pageNumbers()"
             class="page-item"
-            [class.active]="currentPage() === page">
-            <button
-              type="button"
-              class="page-link"
-              (click)="goToPage(page)">
-              {{ page }}
-            </button>
+            [class.active]="currentPage() === page"
+            [class.disabled]="page === null">
+            <button *ngIf="page !== null; else pageGap" type="button" class="page-link" (click)="goToPage(page)">{{ page }}</button>
+            <ng-template #pageGap><span class="page-link page-gap" aria-hidden="true">…</span></ng-template>
           </li>
 
           <li class="page-item" [class.disabled]="currentPage() === totalPages()">
