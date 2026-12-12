@@ -1,0 +1,186 @@
+<div class="modal fade show d-block" [class.modal-stacked]="stacked" data-bs-theme="light" tabindex="-1" (click)="close()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-person-fill-add me-2 text-black-50"></i>
+            {{ isEditMode ? 'Edit Customer' : 'Add New Customer' }}
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="close()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          {{ isEditMode ? 'Update customer details and contact information.' : 'Enter customer details and contact information.' }}
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-3">
+        <div class="row g-3">
+          <!-- Customer Name -->
+          <div class="col-md-8">
+            <label class="form-label form-label-sm">Customer Name</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-shop"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="e.g. Ceylon Luxe Spa & Wellness"
+                [(ngModel)]="formData.name"
+                autofocus
+              />
+            </div>
+          </div>
+
+          <!-- Customer Code -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Customer Code</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-hash"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm text-uppercase"
+                placeholder="e.g. CUS-011"
+                [(ngModel)]="formData.code"
+              />
+            </div>
+          </div>
+
+          <!-- Customer Type -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Customer Type</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-tags"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.customerType">
+                <option *ngFor="let t of customerTypes" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Contact Person -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Contact Person</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="e.g. Dilini Jayawardena"
+                [(ngModel)]="formData.contactPerson"
+              />
+            </div>
+          </div>
+
+          <!-- Phone -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Phone</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+              <input
+                type="tel"
+                class="form-control form-control-sm"
+                placeholder="e.g. +94 77 555 1234"
+                [(ngModel)]="formData.phone"
+              />
+            </div>
+          </div>
+
+          <!-- Email -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Email</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+              <input
+                type="email"
+                class="form-control form-control-sm"
+                placeholder="e.g. orders@customer.com"
+                [(ngModel)]="formData.email"
+              />
+            </div>
+          </div>
+
+          <!-- Payment Terms -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Default Payment Terms <span class="text-muted fw-normal">· optional</span></label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-credit-card"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.paymentTerms" title="Pre-filled on new sales orders; can be changed per order">
+                <option value="">Decide per order</option>
+                <option *ngFor="let t of paymentTermsList" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Credit Limit -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Credit Limit (LKR) <span class="text-muted fw-normal">· optional</span></label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-cash-stack"></i></span>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                class="form-control form-control-sm"
+                placeholder="No credit limit"
+                [(ngModel)]="formData.creditLimit"
+              />
+            </div>
+          </div>
+
+          <!-- Address -->
+          <div class="col-12">
+            <label class="form-label form-label-sm">Address</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Street address, city, postal code, country"
+                [(ngModel)]="formData.address"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <!-- Status -->
+        <div class="form-check form-switch status-switch mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            [id]="switchId"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" [attr.for]="switchId">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Selectable on sales orders' : 'Not selectable on new sales orders' }}</span>
+          </label>
+        </div>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="save()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+        <button *ngIf="allowPlaceOrder" type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="save(true)"
+                [disabled]="formData.status !== 'Active'">
+          <i class="bi bi-cart-plus"></i> Save &amp; Place Order
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" [class.modal-stacked]="stacked" (click)="close()"></div>
