@@ -1,0 +1,382 @@
+@import 'variables';
+
+// ── Kits ────────────────────────────────────────────────────────────────────
+.filter-bar {
+  .category-filter {
+    min-width: 185px;
+  }
+
+  .category-filter.kind-filter {
+    min-width: 150px;
+  }
+}
+
+.kit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #0f766e;
+  background-color: #f0fdfa;
+  border: 1px solid #99f6e4;
+  padding: 0.08rem 0.45rem;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: default;
+
+  i {
+    font-size: 0.66rem;
+  }
+}
+
+.modal-content {
+  .section-count {
+    display: inline-block;
+    margin-left: 0.35rem;
+    min-width: 1.2rem;
+    padding: 0 0.35rem;
+    font-size: 0.68rem;
+    line-height: 1.2rem;
+    text-align: center;
+    color: #fff;
+    background: $dark-primary;
+    border-radius: 1rem;
+  }
+
+  .kit-note {
+    font-size: 0.74rem;
+    color: $dark-muted;
+
+    strong {
+      color: $dark-secondary;
+      font-weight: 600;
+    }
+  }
+
+  .readonly-cost-input {
+    background-color: #f1f5f9 !important;
+    color: $dark-primary;
+    font-weight: 700;
+    cursor: default;
+  }
+
+  .input-group .calc-tag {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #15803d;
+    background-color: #dcfce7;
+    border-color: $border-color;
+  }
+
+  .kit-builder {
+    background: $bg-surface-subtle;
+    border: 1px solid $border-light;
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem 0.6rem;
+  }
+
+  .component-picker {
+    position: relative;
+    margin-bottom: 0.5rem;
+  }
+
+  .component-suggestions {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: #fff;
+    border: 1px solid $border-color;
+    border-radius: 8px;
+    box-shadow: $shadow-md;
+
+    &.empty {
+      padding: 0.55rem 0.75rem;
+      font-size: 0.78rem;
+      color: $dark-muted;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.38rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+
+      &.active {
+        background: #f1f5f9;
+      }
+    }
+
+    .opt-icon {
+      color: $dark-muted;
+      font-size: 0.8rem;
+    }
+
+    .opt-name {
+      font-weight: 600;
+      color: $dark-primary;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .opt-meta {
+      margin-left: auto;
+      font-size: 0.72rem;
+      color: $dark-muted;
+      white-space: nowrap;
+    }
+  }
+
+  .component-table {
+    width: 100%;
+    font-size: 0.8rem;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: #fff;
+    border: 1px solid $border-light;
+    border-radius: 6px;
+    overflow: hidden;
+
+    th {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: $dark-muted;
+      background: #f8fafc;
+      padding: 0.35rem 0.6rem;
+      border-bottom: 1px solid $border-light;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0.32rem 0.6rem;
+      color: $dark-secondary;
+      vertical-align: middle;
+      border-bottom: 1px solid $border-light;
+      white-space: nowrap;
+    }
+
+    // Fixed row height so paged tables never change the modal height.
+    tbody td {
+      height: 2.25rem;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tr.filler-row td {
+      background: #fff;
+    }
+
+    .comp-name {
+      display: inline-block;
+      max-width: 270px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+      font-weight: 600;
+      color: $dark-primary;
+    }
+
+    .comp-sku {
+      margin-left: 0.4rem;
+      font-size: 0.7rem;
+      color: $dark-muted;
+    }
+
+    tr.is-short td {
+      background: #fef2f2;
+    }
+  }
+
+  .qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid $border-color;
+    border-radius: 6px;
+    overflow: hidden;
+
+    button {
+      border: 0;
+      background: #fff;
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      font-size: 0.8rem;
+      color: $dark-secondary;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+
+      &:hover:not(:disabled) {
+        background: #f1f5f9;
+      }
+
+      &:disabled {
+        color: #cbd5e1;
+      }
+    }
+
+    span {
+      min-width: 26px;
+      text-align: center;
+      font-weight: 700;
+      color: $dark-primary;
+      border-left: 1px solid $border-light;
+      border-right: 1px solid $border-light;
+      line-height: 22px;
+    }
+  }
+
+  .comp-remove {
+    border: 0;
+    background: transparent;
+    color: $dark-muted;
+    font-size: 0.72rem;
+    padding: 0.15rem 0.3rem;
+    border-radius: 4px;
+
+    &:hover {
+      color: #dc2626;
+      background: #fee2e2;
+    }
+  }
+
+  .component-empty {
+    font-size: 0.78rem;
+    color: $dark-muted;
+    text-align: center;
+    padding: 0.85rem 0.5rem;
+    border: 1px dashed $border-color;
+    border-radius: 6px;
+    background: #fff;
+  }
+
+  // View modal: kit contents metric card
+  .kit-contents-list {
+    list-style: none;
+    margin: 0.1rem 0 0;
+    padding: 0;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: $dark-primary;
+
+    li {
+      display: flex;
+      gap: 0.3rem;
+      min-width: 0;
+
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      &.more {
+        color: $dark-muted;
+        cursor: default;
+      }
+    }
+
+    strong {
+      flex-shrink: 0;
+    }
+  }
+
+  .batch-sources {
+    margin-left: 0.5rem;
+    font-size: 0.7rem;
+    color: $dark-muted;
+    white-space: nowrap;
+
+    > span + span {
+      margin-left: 0.25rem;
+    }
+  }
+
+  // Assemble modal
+  .label-link {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #0f766e;
+    line-height: inherit;
+    text-decoration: underline;
+
+    &:disabled {
+      color: $text-placeholder;
+      text-decoration: none;
+    }
+  }
+
+  .pick-chip {
+    display: inline-block;
+    font-size: 0.7rem;
+    background: #f1f5f9;
+    border: 1px solid $border-light;
+    border-radius: 6px;
+    padding: 0.04rem 0.4rem;
+    margin-right: 0.25rem;
+    color: $dark-secondary;
+  }
+
+  .short-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #b91c1c;
+  }
+
+  .assemble-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      background: $bg-surface-subtle;
+      border: 1px solid $border-light;
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+    }
+
+    .sum-label {
+      font-size: 0.7rem;
+      color: $dark-muted;
+      font-weight: 600;
+    }
+
+    .sum-value {
+      font-size: 1rem;
+      font-weight: 700;
+      color: $dark-primary;
+    }
+
+    .sum-hint {
+      font-size: 0.7rem;
+      color: $dark-muted;
+    }
+  }
+
+  .assemble-warning {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #b91c1c;
+  }
+}

@@ -6,6 +6,20 @@ import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size
 import { pageWindow } from '../../../shared/utils/pagination';
 
 export type ExpiryMode = 'years' | 'exact';
+export type ProductKind = 'Single' | 'Kit';
+
+/** One product inside a kit, with how many units go into each kit. */
+export interface KitComponent {
+  productId: number;
+  quantity: number;
+}
+
+/** Component batch stock consumed when a kit batch was assembled (traceability). */
+export interface BatchSource {
+  productId: number;
+  batchNumber: string;
+  quantity: number;
+}
 
 export interface ProductBatch {
   id: number;
@@ -15,6 +29,7 @@ export interface ProductBatch {
   quantity: number;
   costPrice: number;
   status: 'Active' | 'Depleted' | 'Expired';
+  sources?: BatchSource[];
 }
 
 export interface Product {
@@ -29,6 +44,9 @@ export interface Product {
   currentStock: number;
   minStock: number;
   isPrivateLabel?: boolean;
+  kind?: ProductKind;
+  components?: KitComponent[];
+  packingCost?: number;
   status: 'Active' | 'Inactive';
   description?: string;
   createdAt?: string;
@@ -49,8 +67,40 @@ export interface ProductFormData {
   currentStock: number | null;
   minStock: number | null;
   isPrivateLabel: boolean;
+  kind: ProductKind;
+  components: KitComponent[];
+  packingCost: number | null;
   status: 'Active' | 'Inactive';
   description: string;
+}
+
+export interface AssembleFormData {
+  quantity: number | null;
+  batchNumber: string;
+  mfgDate: string;
+}
+
+export interface AssemblyPick {
+  batch: ProductBatch;
+  quantity: number;
+}
+
+export interface AssemblyLine {
+  product: Product;
+  perKit: number;
+  required: number;
+  available: number;
+  picks: AssemblyPick[];
+  short: boolean;
+}
+
+export interface AssemblyPlan {
+  lines: AssemblyLine[];
+  quantity: number;
+  maxKits: number;
+  expiryDate: string;
+  unitCost: number;
+  canAssemble: boolean;
 }
 
 export interface BatchFormData {
@@ -70,7 +120,7 @@ export type ExpiryStatus = 'expired' | 'soon' | 'ok';
   standalone: true,
   imports: [CommonModule, FormsModule, AutoPageSizeDirective],
   templateUrl: './product.component.html',
-  styleUrls: ['./product.component.scss']
+  styleUrls: ['./product.component.scss', './product-kits.scss']
 })
 export class ProductComponent {
 
@@ -115,6 +165,7 @@ export class ProductComponent {
   searchQuery    = signal('');
   categoryFilter = signal('All');
   labelFilter    = signal<'All' | 'General' | 'Private Label'>('All');
+  kindFilter     = signal<'All' | ProductKind>('All');
   statusFilter   = signal('All');
 
   // ── Pagination State ───────────────────────────────────────────────────────
@@ -134,6 +185,22 @@ export class ProductComponent {
   batchFormData: BatchFormData = this.emptyBatchForm();
 
   formData: ProductFormData = this.emptyForm();
+
+  // Kit component picker (product form)
+  componentQuery = '';
+  componentPickerOpen = false;
+  componentActiveIndex = 0;
+  readonly componentPageSize = 3;
+  componentPage = 1;
+
+  // Assemble modal component table pager
+  readonly assemblePageSize = 4;
+  assemblePage = 1;
+
+  // Assemble Kit modal
+  showAssembleModal = signal(false);
+  assembleProduct   = signal<Product | null>(null);
+  assembleForm: AssembleFormData = { quantity: 10, batchNumber: '', mfgDate: '' };
 
   // ── Initial Mock Dataset (15 Finished Cosmetic Products with Batches) ──────
   products = signal<Product[]>([
@@ -399,6 +466,91 @@ export class ProductComponent {
       batches: [
         { id: 117, batchNumber: 'BAT-2026-016', mfgDate: '2026-03-01', expiryDate: '2027-03-01', quantity: 45, costPrice: 18.50, status: 'Active' }
       ]
+    },
+    {
+      id: 16,
+      name: 'Gentle Foaming Skin Cleanser',
+      sku: 'PRD-SKN-016',
+      barcode: '8934012001',
+      category: 'Facial Skincare',
+      unit: 'Pump Bottle (250ml)',
+      costPrice: 3.50,
+      currentStock: 120,
+      minStock: 40,
+      status: 'Active',
+      description: 'pH-balanced amino acid cleanser that removes make-up and impurities without stripping.',
+      createdAt: '2026-03-05',
+      batches: [
+        { id: 118, batchNumber: 'BAT-2026-020', mfgDate: '2026-03-05', expiryDate: '2027-09-05', quantity: 120, costPrice: 3.50, status: 'Active' }
+      ]
+    },
+    {
+      id: 17,
+      name: 'Brightening Vitamin C Facial Wash',
+      sku: 'PRD-SKN-017',
+      barcode: '8934012002',
+      category: 'Facial Skincare',
+      unit: 'Tube (75ml)',
+      costPrice: 3.80,
+      currentStock: 80,
+      minStock: 40,
+      status: 'Active',
+      description: 'Gel face wash with stabilised vitamin C and licorice extract for an even skin tone.',
+      createdAt: '2026-03-08',
+      batches: [
+        { id: 119, batchNumber: 'BAT-2026-021', mfgDate: '2026-03-08', expiryDate: '2027-06-08', quantity: 80, costPrice: 3.80, status: 'Active' }
+      ]
+    },
+    {
+      id: 18,
+      name: 'Facial Glow Pack (Cleanser + Facial Wash)',
+      sku: 'PRD-KIT-018',
+      barcode: '8934013001',
+      category: 'Gift Sets & Bundles',
+      unit: 'Box (set)',
+      costPrice: 8.50,
+      currentStock: 40,
+      minStock: 15,
+      kind: 'Kit',
+      components: [
+        { productId: 16, quantity: 1 },
+        { productId: 17, quantity: 1 }
+      ],
+      packingCost: 1.20,
+      status: 'Active',
+      description: 'Two-step facial cleansing routine packed in a printed presentation box.',
+      createdAt: '2026-03-12',
+      batches: [
+        {
+          id: 120, batchNumber: 'BAT-2026-022', mfgDate: '2026-03-12', expiryDate: '2027-06-08', quantity: 40, costPrice: 8.50, status: 'Active',
+          sources: [
+            { productId: 16, batchNumber: 'BAT-2026-020', quantity: 40 },
+            { productId: 17, batchNumber: 'BAT-2026-021', quantity: 40 }
+          ]
+        }
+      ]
+    },
+    {
+      id: 19,
+      name: 'Body Spa Duo (Butter + Salt Scrub)',
+      sku: 'PRD-KIT-019',
+      barcode: '8934013002',
+      category: 'Gift Sets & Bundles',
+      unit: 'Box (set)',
+      costPrice: 11.00,
+      currentStock: 0,
+      minStock: 10,
+      isPrivateLabel: true,
+      kind: 'Kit',
+      components: [
+        { productId: 4, quantity: 1 },
+        { productId: 5, quantity: 1 }
+      ],
+      packingCost: 0.80,
+      status: 'Active',
+      description: 'Body butter and exfoliating scrub gift duo for a client spa brand.',
+      createdAt: '2026-03-15',
+      batches: []
     }
   ]);
 
@@ -407,6 +559,7 @@ export class ProductComponent {
     const q = this.searchQuery().toLowerCase().trim();
     const cat = this.categoryFilter();
     const lbl = this.labelFilter();
+    const kind = this.kindFilter();
     const st = this.statusFilter();
 
     return this.products().filter(p => {
@@ -422,9 +575,10 @@ export class ProductComponent {
         lbl === 'All' ||
         (lbl === 'Private Label' && !!p.isPrivateLabel) ||
         (lbl === 'General' && !p.isPrivateLabel);
+      const matchKind = kind === 'All' || this.kindOf(p) === kind;
       const matchStatus = st === 'All' || p.status === st;
 
-      return matchSearch && matchCat && matchLabel && matchStatus;
+      return matchSearch && matchCat && matchLabel && matchKind && matchStatus;
     });
   });
 
@@ -432,6 +586,7 @@ export class ProductComponent {
     Math.max(1, Math.ceil(this.filteredProducts().length / this.pageSize()))
   );
 
+  /** Page buttons: first, last and 3 around the current page (null = ellipsis). */
   pageNumbers = computed(() => pageWindow(this.currentPage(), this.totalPages()));
 
   paginatedProducts = computed(() => {
@@ -539,6 +694,9 @@ export class ProductComponent {
       currentStock: 100,
       minStock: 30,
       isPrivateLabel: false,
+      kind: 'Single',
+      components: [],
+      packingCost: 0,
       status: 'Active',
       description: ''
     };
@@ -558,14 +716,15 @@ export class ProductComponent {
     };
   }
 
-  private suggestNextSku(): string {
+  private suggestNextSku(kind: ProductKind = 'Single'): string {
     const list = this.products?.() ?? [];
     const maxNum = list.reduce((max, p) => {
       const parts = p.sku.split('-');
       const n = parseInt(parts[parts.length - 1], 10);
       return isNaN(n) ? max : Math.max(max, n);
     }, 0);
-    return `PRD-SKN-${String(maxNum + 1).padStart(3, '0')}`;
+    const prefix = kind === 'Kit' ? 'PRD-KIT' : 'PRD-SKN';
+    return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
   }
 
   suggestNextBatchNumber(): string {
@@ -657,6 +816,11 @@ export class ProductComponent {
 
   setLabelFilter(label: 'All' | 'General' | 'Private Label'): void {
     this.labelFilter.set(label);
+    this.currentPage.set(1);
+  }
+
+  setKindFilter(kind: 'All' | ProductKind): void {
+    this.kindFilter.set(kind);
     this.currentPage.set(1);
   }
 
@@ -825,6 +989,15 @@ export class ProductComponent {
     this.isEditMode.set(false);
     this.selectedProduct.set(null);
     this.formData = this.emptyForm();
+    this.resetComponentPicker();
+    this.showModal.set(true);
+  }
+
+  openAddKitModal(): void {
+    this.isEditMode.set(false);
+    this.selectedProduct.set(null);
+    this.formData = this.emptyKitForm();
+    this.resetComponentPicker();
     this.showModal.set(true);
   }
 
@@ -859,9 +1032,13 @@ export class ProductComponent {
       currentStock: product.currentStock,
       minStock: product.minStock,
       isPrivateLabel: !!product.isPrivateLabel,
+      kind: this.kindOf(product),
+      components: (product.components || []).map(c => ({ ...c })),
+      packingCost: product.packingCost ?? 0,
       status: product.status,
       description: product.description || ''
     };
+    this.resetComponentPicker();
     this.showModal.set(true);
   }
 
@@ -873,11 +1050,16 @@ export class ProductComponent {
     if (this.isEditMode() && this.selectedProduct()) {
       this.openEditModal(this.selectedProduct()!);
     } else {
-      this.formData = this.emptyForm();
+      this.formData = this.formData.kind === 'Kit' ? this.emptyKitForm() : this.emptyForm();
+      this.resetComponentPicker();
     }
   }
 
   saveProduct(): Product | null {
+    if (this.formData.kind === 'Kit') {
+      return this.saveKit();
+    }
+
     const name = this.formData.name.trim();
     const sku = this.formData.sku.trim().toUpperCase();
     const barcode = this.formData.barcode.trim();
@@ -1011,6 +1193,11 @@ export class ProductComponent {
   }
 
   deleteProduct(product: Product): void {
+    const usedIn = this.kitsUsing(product.id);
+    if (usedIn.length > 0) {
+      alert(`"${product.name}" is a component of ${usedIn.map(k => `"${k.name}"`).join(', ')}. Remove it from the kit(s) first.`);
+      return;
+    }
     const confirmed = confirm(`Are you sure you want to delete product "${product.name}" (${product.sku})?`);
     if (!confirmed) return;
 
@@ -1127,6 +1314,420 @@ export class ProductComponent {
     if (saved) {
       this.managePricing(saved, true);
     }
+  }
+
+  // ── Kits: Helpers ─────────────────────────────────────────────────────────
+  kindOf(product: Product): ProductKind {
+    return product.kind === 'Kit' ? 'Kit' : 'Single';
+  }
+
+  productById(id: number): Product | undefined {
+    return this.products().find(p => p.id === id);
+  }
+
+  kitsUsing(productId: number): Product[] {
+    return this.products().filter(p =>
+      this.kindOf(p) === 'Kit' && (p.components || []).some(c => c.productId === productId)
+    );
+  }
+
+  /** "2 × Skin Cleanser, 1 × Facial Wash" — used for tooltips. */
+  kitContentsText(product: Product): string {
+    return (product.components || [])
+      .map(c => `${c.quantity} × ${this.productById(c.productId)?.name ?? 'Unknown product'}`)
+      .join(', ');
+  }
+
+  kitItemCount(product: Product): number {
+    return (product.components || []).reduce((sum, c) => sum + (c.quantity || 0), 0);
+  }
+
+  /** Batches a component can be drawn from, earliest expiry first (FIFO). */
+  private usableBatches(product: Product): ProductBatch[] {
+    return (product.batches || [])
+      .filter(b => b.quantity > 0 && b.status !== 'Expired' && this.expiryStatus(b.expiryDate) !== 'expired')
+      .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
+  }
+
+  usableStock(product: Product): number {
+    return this.usableBatches(product).reduce((sum, b) => sum + b.quantity, 0);
+  }
+
+  /** How many kits the current component stock can make. */
+  maxAssemblable(kit: Product): number {
+    const comps = kit.components || [];
+    if (comps.length === 0) return 0;
+    return Math.min(...comps.map(c => {
+      const prod = this.productById(c.productId);
+      return prod && c.quantity > 0 ? Math.floor(this.usableStock(prod) / c.quantity) : 0;
+    }));
+  }
+
+  // ── Kits: Product Form ────────────────────────────────────────────────────
+  /** Blank kit form: kit SKU series, gift-set category and box unit by default. */
+  private emptyKitForm(): ProductFormData {
+    const form = this.emptyForm();
+    return {
+      ...form,
+      kind: 'Kit',
+      sku: this.suggestNextSku('Kit'),
+      category: this.categoriesList.includes('Gift Sets & Bundles') ? 'Gift Sets & Bundles' : form.category,
+      unit: this.packagingUnits.includes('Box (set)') ? 'Box (set)' : form.unit
+    };
+  }
+
+  private resetComponentPicker(): void {
+    this.componentQuery = '';
+    this.componentPickerOpen = false;
+    this.componentActiveIndex = 0;
+    this.componentPage = 1;
+  }
+
+  // Components table pager (keeps the form modal a fixed height)
+  componentTotalPages(): number {
+    return Math.max(1, Math.ceil(this.formData.components.length / this.componentPageSize));
+  }
+
+  componentPageStart(): number {
+    return (Math.min(this.componentPage, this.componentTotalPages()) - 1) * this.componentPageSize;
+  }
+
+  pagedComponents(): KitComponent[] {
+    const start = this.componentPageStart();
+    return this.formData.components.slice(start, start + this.componentPageSize);
+  }
+
+  /** Blank rows that keep a short last page the same height as a full page. */
+  componentFillers(): number[] {
+    if (this.componentTotalPages() <= 1) return [];
+    return Array(this.componentPageSize - this.pagedComponents().length).fill(0);
+  }
+
+  goToComponentPage(page: number): void {
+    this.componentPage = Math.max(1, Math.min(page, this.componentTotalPages()));
+  }
+
+  /** Products that can be added as components: single products not already in the kit. */
+  componentOptions(): Product[] {
+    const q = this.componentQuery.toLowerCase().trim();
+    const editingId = this.isEditMode() ? this.selectedProduct()?.id : undefined;
+    const taken = new Set(this.formData.components.map(c => c.productId));
+    return this.products()
+      .filter(p =>
+        this.kindOf(p) === 'Single' &&
+        p.id !== editingId &&
+        !taken.has(p.id) &&
+        (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+      )
+      .slice(0, 5);
+  }
+
+  onComponentQueryChange(): void {
+    this.componentPickerOpen = true;
+    this.componentActiveIndex = 0;
+  }
+
+  onComponentKeydown(event: KeyboardEvent): void {
+    const options = this.componentOptions();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.componentPickerOpen = true;
+      this.componentActiveIndex = Math.min(this.componentActiveIndex + 1, options.length - 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.componentActiveIndex = Math.max(this.componentActiveIndex - 1, 0);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const pick = options[this.componentActiveIndex];
+      if (this.componentPickerOpen && pick) this.addComponent(pick);
+    } else if (event.key === 'Escape') {
+      if (this.componentPickerOpen) {
+        event.stopPropagation();
+        this.componentPickerOpen = false;
+      }
+    }
+  }
+
+  addComponent(product: Product): void {
+    if (this.formData.components.some(c => c.productId === product.id)) return;
+    this.formData.components = [...this.formData.components, { productId: product.id, quantity: 1 }];
+    this.componentQuery = '';
+    this.componentActiveIndex = 0;
+    this.componentPage = this.componentTotalPages();   // show the newly added row
+  }
+
+  removeComponent(index: number): void {
+    this.formData.components = this.formData.components.filter((_, i) => i !== index);
+    this.goToComponentPage(this.componentPage);
+  }
+
+  adjustComponentQty(index: number, delta: number): void {
+    const c = this.formData.components[index];
+    if (!c) return;
+    c.quantity = Math.max(1, Math.min(99, (Number(c.quantity) || 1) + delta));
+  }
+
+  componentLineCost(c: KitComponent): number {
+    const prod = this.productById(c.productId);
+    return prod ? this.round2(prod.costPrice * (Number(c.quantity) || 0)) : 0;
+  }
+
+  formComponentsCost(): number {
+    return this.round2(this.formData.components.reduce((sum, c) => sum + this.componentLineCost(c), 0));
+  }
+
+  formKitCost(): number {
+    return this.round2(this.formComponentsCost() + (Number(this.formData.packingCost) || 0));
+  }
+
+  adjustFormPackingCost(delta: number, event?: Event): void {
+    const cur = Number(this.formData.packingCost) || 0;
+    this.formData.packingCost = Math.max(0, this.round2(cur + delta));
+    this.focusGroupInput(event);
+  }
+
+  private saveKit(): Product | null {
+    const name = this.formData.name.trim();
+    const sku = this.formData.sku.trim().toUpperCase();
+    const components = this.formData.components
+      .map(c => ({ productId: c.productId, quantity: Math.max(1, Math.round(Number(c.quantity) || 1)) }));
+    const packingCost = Math.max(0, this.round2(Number(this.formData.packingCost) || 0));
+    const minStock = Math.max(0, Math.round(Number(this.formData.minStock) || 0));
+
+    if (!name) {
+      alert('Kit name is required.');
+      return null;
+    }
+    if (!sku) {
+      alert('Kit SKU / code is required.');
+      return null;
+    }
+    if (components.length < 2 && !(components.length === 1 && components[0].quantity > 1)) {
+      alert('A kit needs at least two items. Add another component or increase the quantity.');
+      return null;
+    }
+
+    const editingId = this.isEditMode() ? this.selectedProduct()?.id : undefined;
+    if (this.products().some(p => p.id !== editingId && p.sku.toUpperCase() === sku)) {
+      alert(`A product with SKU "${sku}" already exists.`);
+      return null;
+    }
+
+    const estimatedCost = this.formKitCost();
+    const common = {
+      name,
+      sku,
+      barcode: this.formData.barcode.trim(),
+      category: this.formData.category,
+      unit: this.formData.unit,
+      minStock,
+      isPrivateLabel: !!this.formData.isPrivateLabel,
+      kind: 'Kit' as ProductKind,
+      components,
+      packingCost,
+      status: this.formData.status,
+      description: this.formData.description.trim() || undefined
+    };
+
+    let savedProduct: Product | null = null;
+
+    if (editingId !== undefined) {
+      this.products.update(list =>
+        list.map(p => {
+          if (p.id !== editingId) return p;
+          // Assembled batches keep their actual cost; an unassembled kit shows the estimate.
+          const hasBatches = (p.batches || []).length > 0;
+          savedProduct = { ...p, ...common, costPrice: hasBatches ? p.costPrice : estimatedCost };
+          return savedProduct;
+        })
+      );
+    } else {
+      const newProduct: Product = {
+        id: Math.max(0, ...this.products().map(p => p.id)) + 1,
+        ...common,
+        batches: [],
+        costPrice: estimatedCost,
+        currentStock: 0,
+        createdAt: this.todayIso()
+      };
+      this.products.update(list => [newProduct, ...list]);
+      this.currentPage.set(1);
+      savedProduct = newProduct;
+    }
+
+    this.closeModal();
+    return savedProduct;
+  }
+
+  // ── Kits: Assemble Modal ──────────────────────────────────────────────────
+  openAssembleModal(kit: Product): void {
+    this.assembleProduct.set(kit);
+    const max = this.maxAssemblable(kit);
+    this.assembleForm = {
+      quantity: Math.max(1, Math.min(10, max)),
+      batchNumber: this.suggestNextBatchNumber(),
+      mfgDate: this.todayIso()
+    };
+    this.assemblePage = 1;
+    this.showAssembleModal.set(true);
+  }
+
+  closeAssembleModal(): void {
+    this.showAssembleModal.set(false);
+  }
+
+  /** Opens the right stock action for a product: Assemble for kits, Add Batch otherwise. */
+  openStockAction(product: Product): void {
+    if (this.kindOf(product) === 'Kit') {
+      this.openAssembleModal(product);
+    } else {
+      this.openAddBatchModal(product);
+    }
+  }
+
+  adjustAssembleQty(delta: number, event?: Event): void {
+    const cur = Number(this.assembleForm.quantity) || 0;
+    this.assembleForm.quantity = Math.max(1, cur + delta);
+    this.focusGroupInput(event);
+  }
+
+  setAssembleMax(): void {
+    const kit = this.assembleProduct();
+    if (kit) this.assembleForm.quantity = Math.max(1, this.maxAssemblable(kit));
+  }
+
+  assembleTotalPages(plan: AssemblyPlan): number {
+    return Math.max(1, Math.ceil(plan.lines.length / this.assemblePageSize));
+  }
+
+  pagedAssemblyLines(plan: AssemblyPlan): AssemblyLine[] {
+    const page = Math.min(this.assemblePage, this.assembleTotalPages(plan));
+    const start = (page - 1) * this.assemblePageSize;
+    return plan.lines.slice(start, start + this.assemblePageSize);
+  }
+
+  assembleFillers(plan: AssemblyPlan): number[] {
+    if (this.assembleTotalPages(plan) <= 1) return [];
+    return Array(this.assemblePageSize - this.pagedAssemblyLines(plan).length).fill(0);
+  }
+
+  goToAssemblePage(plan: AssemblyPlan, page: number): void {
+    this.assemblePage = Math.max(1, Math.min(page, this.assembleTotalPages(plan)));
+  }
+
+  shortLineCount(plan: AssemblyPlan): number {
+    return plan.lines.filter(l => l.short).length;
+  }
+
+  /** FIFO plan: which component batches are consumed, the kit expiry and unit cost. */
+  assemblyPlan(): AssemblyPlan | null {
+    const kit = this.assembleProduct();
+    if (!kit) return null;
+    const qty = Math.max(0, Math.round(Number(this.assembleForm.quantity) || 0));
+
+    const lines: AssemblyLine[] = [];
+    for (const c of kit.components || []) {
+      const product = this.productById(c.productId);
+      if (!product) continue;
+      const required = c.quantity * qty;
+      const batches = this.usableBatches(product);
+      const available = batches.reduce((sum, b) => sum + b.quantity, 0);
+      const picks: AssemblyPick[] = [];
+      let remaining = required;
+      for (const batch of batches) {
+        if (remaining <= 0) break;
+        const take = Math.min(batch.quantity, remaining);
+        picks.push({ batch, quantity: take });
+        remaining -= take;
+      }
+      lines.push({ product, perKit: c.quantity, required, available, picks, short: remaining > 0 });
+    }
+
+    const allPicks = lines.flatMap(l => l.picks);
+    const expiryDate = allPicks.length
+      ? allPicks.map(p => p.batch.expiryDate).sort()[0]
+      : '';
+    const componentCost = qty > 0
+      ? allPicks.reduce((sum, p) => sum + p.batch.costPrice * p.quantity, 0) / qty
+      : 0;
+    const unitCost = this.round2(componentCost + (kit.packingCost || 0));
+    const canAssemble = qty > 0 && lines.length > 0 && lines.every(l => !l.short);
+
+    return { lines, quantity: qty, maxKits: this.maxAssemblable(kit), expiryDate, unitCost, canAssemble };
+  }
+
+  confirmAssemble(): void {
+    const kit = this.assembleProduct();
+    const plan = this.assemblyPlan();
+    if (!kit || !plan) return;
+
+    const batchNumber = this.assembleForm.batchNumber.trim().toUpperCase();
+    const mfgDate = this.assembleForm.mfgDate || this.todayIso();
+
+    if (plan.quantity <= 0) {
+      alert('Enter how many kits to assemble.');
+      return;
+    }
+    if (!batchNumber) {
+      alert('Batch number is required.');
+      return;
+    }
+    if (!plan.canAssemble) {
+      alert(`Not enough component stock. You can assemble up to ${plan.maxKits} kit(s).`);
+      return;
+    }
+
+    // Quantity to take from each component batch, keyed by batch id.
+    const consume = new Map<number, number>();
+    plan.lines.forEach(l => l.picks.forEach(p => consume.set(p.batch.id, p.quantity)));
+    const componentIds = new Set(plan.lines.map(l => l.product.id));
+
+    const kitBatch: ProductBatch = {
+      id: Date.now(),
+      batchNumber,
+      mfgDate,
+      expiryDate: plan.expiryDate,
+      quantity: plan.quantity,
+      costPrice: plan.unitCost,
+      status: 'Active',
+      sources: plan.lines.flatMap(l => l.picks.map(p => ({
+        productId: l.product.id,
+        batchNumber: p.batch.batchNumber,
+        quantity: p.quantity
+      })))
+    };
+
+    this.products.update(list =>
+      list.map(p => {
+        if (componentIds.has(p.id)) {
+          const batches = (p.batches || []).map(b => {
+            const take = consume.get(b.id);
+            if (!take) return b;
+            const quantity = b.quantity - take;
+            return { ...b, quantity, status: quantity === 0 ? 'Depleted' as const : b.status };
+          });
+          return { ...p, batches, currentStock: batches.reduce((sum, b) => sum + b.quantity, 0) };
+        }
+        if (p.id === kit.id) {
+          const batches = [...(p.batches || []), kitBatch];
+          return {
+            ...p,
+            batches,
+            currentStock: batches.reduce((sum, b) => sum + b.quantity, 0),
+            costPrice: plan.unitCost
+          };
+        }
+        return p;
+      })
+    );
+
+    const viewing = this.viewingProduct();
+    if (viewing) {
+      this.viewingProduct.set(this.products().find(p => p.id === viewing.id) || null);
+      if (viewing.id === kit.id) this.batchPage.set(this.batchTotalPages());
+    }
+
+    this.closeAssembleModal();
   }
 
   managePricing(product: Product, openAdd = false): void {

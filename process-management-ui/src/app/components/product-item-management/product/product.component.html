@@ -8,9 +8,14 @@
       </h4>
       <p class="page-subtitle mb-0">Manage finished goods, batch numbers, lot expiry dates, and stock levels</p>
     </div>
-    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
-      <i class="bi bi-box2 me-1"></i> Add Product
-    </button>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+        <i class="bi bi-box2 me-1"></i> Add Product
+      </button>
+      <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddKitModal()">
+        <i class="bi bi-boxes me-1"></i> Add Kit
+      </button>
+    </div>
   </div>
 
   <!-- Filters & Search Bar -->
@@ -45,6 +50,18 @@
         (ngModelChange)="setCategoryFilter($event)">
         <option value="All">All Categories</option>
         <option *ngFor="let c of categoriesList" [value]="c">{{ c }}</option>
+      </select>
+    </div>
+
+    <!-- Product Kind (Single vs Kit) Filter -->
+    <div class="category-filter kind-filter">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="kindFilter()"
+        (ngModelChange)="setKindFilter($event)">
+        <option value="All">All Kinds</option>
+        <option value="Single">Single Products</option>
+        <option value="Kit">Kits &amp; Bundles</option>
       </select>
     </div>
 
@@ -102,12 +119,15 @@
             <td>
               <div class="d-flex align-items-center gap-2">
                 <div class="avatar">
-                  <i class="bi bi-box-seam"></i>
+                  <i class="bi" [class.bi-box-seam]="kindOf(p) === 'Single'" [class.bi-boxes]="kindOf(p) === 'Kit'"></i>
                 </div>
                 <div class="d-flex flex-column name-wrap">
                   <div class="d-flex align-items-center gap-1">
                     <span class="fw-semibold text-black product-title" [title]="p.name">{{ p.name }}</span>
                     <i *ngIf="p.isPrivateLabel" class="bi bi-award-fill private-label-icon" title="Private Label Product"></i>
+                    <span *ngIf="kindOf(p) === 'Kit'" class="kit-badge" [title]="'Contains: ' + kitContentsText(p)">
+                      <i class="bi bi-boxes"></i> Kit · {{ kitItemCount(p) }} items
+                    </span>
                   </div>
                   <span class="sub-text text-muted">
                     <span class="sku-tag">{{ p.sku }}</span>
@@ -162,7 +182,7 @@
               <button
                 class="btn btn-sm btn-link p-1 text-secondary action-btn"
                 aria-label="Add New Batch"
-                (click)="openAddBatchModal(p)">
+                (click)="openStockAction(p)">
                 <i class="bi bi-plus-circle fs-5"></i>
               </button>
               <button
@@ -261,8 +281,10 @@
       <div class="modal-header border-0 pt-3 px-4 pb-0 d-block">
         <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
           <h5 class="modal-title fs-5 fw-bold mb-0">
-            <i class="bi bi-box2-fill me-2 text-black-50"></i>
-            {{ isEditMode() ? 'Edit Product' : 'Add New Product' }}
+            <i class="bi me-2 text-black-50" [class.bi-box2-fill]="formData.kind === 'Single'" [class.bi-boxes]="formData.kind === 'Kit'"></i>
+            {{ isEditMode()
+              ? (formData.kind === 'Kit' ? 'Edit Kit' : 'Edit Product')
+              : (formData.kind === 'Kit' ? 'Add New Kit' : 'Add New Product') }}
           </h5>
           <button
             type="button"
@@ -272,8 +294,11 @@
             <i class="bi bi-x-circle"></i>
           </button>
         </div>
-        <p class="modal-subtitle mb-0">
+        <p class="modal-subtitle mb-0" *ngIf="formData.kind === 'Single'">
           {{ isEditMode() ? 'Update catalog specifications, batch details, cost, and stock settings.' : 'Enter product information, initial batch details, cost, and stock to register in the catalog.' }}
+        </p>
+        <p class="modal-subtitle mb-0" *ngIf="formData.kind === 'Kit'">
+          A kit is sold as one product with its own SKU and price, made from other products in the catalog.
         </p>
       </div>
 
@@ -288,7 +313,7 @@
               <input
                 type="text"
                 class="form-control form-control-sm"
-                placeholder="e.g. Rosewater Hydrating Face Mist"
+                [placeholder]="formData.kind === 'Kit' ? 'e.g. Facial Glow Pack (Cleanser + Facial Wash)' : 'e.g. Rosewater Hydrating Face Mist'"
                 [(ngModel)]="formData.name"
                 autofocus
               />
@@ -359,6 +384,7 @@
             </div>
           </div>
 
+          <ng-container *ngIf="formData.kind === 'Single'">
           <!-- Batch Section Separator -->
           <div class="col-12 pt-1">
             <h6 class="form-section-title mb-0">
@@ -602,9 +628,213 @@
               </button>
             </div>
           </div>
+          </ng-container>
+
+          <!-- ── Kit: Components & Cost ─────────────────────────────────── -->
+          <ng-container *ngIf="formData.kind === 'Kit'">
+          <div class="col-12 pt-1 d-flex align-items-center justify-content-between gap-2">
+            <h6 class="form-section-title mb-0">
+              <i class="bi bi-boxes me-2"></i>Kit Components
+              <span class="section-count" *ngIf="formData.components.length">{{ formData.components.length }}</span>
+            </h6>
+            <div class="d-flex align-items-center gap-2">
+              <span class="kit-note">
+                <i class="bi bi-info-circle me-1"></i>Kit stock is added with <strong>Add Batch</strong>, using component stock.
+              </span>
+              <div class="batch-inline-pager d-flex align-items-center gap-2" *ngIf="componentTotalPages() > 1">
+                <span class="text-muted small">
+                  <strong class="text-black">{{ componentPageStart() + 1 }}–{{ componentPageStart() + pagedComponents().length }}</strong>
+                  of <strong class="text-black">{{ formData.components.length }}</strong>
+                </span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Kit components page navigation">
+                  <button type="button" class="btn btn-outline-dark pager-arrow-btn" title="Previous components"
+                          [disabled]="componentPage <= 1" (click)="goToComponentPage(componentPage - 1)">
+                    <i class="bi bi-chevron-left"></i>
+                  </button>
+                  <button type="button" class="btn btn-outline-dark pager-arrow-btn" title="Next components"
+                          [disabled]="componentPage >= componentTotalPages()" (click)="goToComponentPage(componentPage + 1)">
+                    <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <div class="kit-builder">
+              <!-- Search & add component -->
+              <div class="component-picker">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    placeholder="Search products by name or SKU to add to this kit…"
+                    [(ngModel)]="componentQuery"
+                    (ngModelChange)="onComponentQueryChange()"
+                    (focus)="componentPickerOpen = true"
+                    (blur)="componentPickerOpen = false"
+                    (keydown)="onComponentKeydown($event)"
+                  />
+                </div>
+                <ul class="component-suggestions" *ngIf="componentPickerOpen && componentOptions().length">
+                  <li
+                    *ngFor="let o of componentOptions(); let i = index"
+                    [class.active]="i === componentActiveIndex"
+                    (mouseenter)="componentActiveIndex = i"
+                    (mousedown)="$event.preventDefault(); addComponent(o)">
+                    <i class="bi bi-box-seam opt-icon"></i>
+                    <span class="opt-name">{{ o.name }}</span>
+                    <span class="opt-meta">{{ o.sku }} · {{ o.currentStock | number }} in stock · Rs. {{ o.costPrice | number:'1.2-2' }}</span>
+                  </li>
+                </ul>
+                <div class="component-suggestions empty" *ngIf="componentPickerOpen && componentQuery.trim() && !componentOptions().length">
+                  No matching products. Kits cannot contain other kits.
+                </div>
+              </div>
+
+              <!-- Components list -->
+              <table class="component-table" *ngIf="formData.components.length; else noComponents">
+                <thead>
+                  <tr>
+                    <th>Component</th>
+                    <th class="text-end">In Stock</th>
+                    <th class="text-end">Unit Cost</th>
+                    <th class="text-center">Qty / Kit</th>
+                    <th class="text-end">Line Cost</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let c of pagedComponents(); let j = index">
+                    <ng-container *ngIf="productById(c.productId) as cp">
+                      <td>
+                        <span class="comp-name" [title]="cp.name">{{ cp.name }}</span>
+                        <span class="comp-sku">{{ cp.sku }}</span>
+                      </td>
+                      <td class="text-end">{{ cp.currentStock | number }}</td>
+                      <td class="text-end">Rs. {{ cp.costPrice | number:'1.2-2' }}</td>
+                      <td class="text-center">
+                        <div class="qty-stepper">
+                          <button type="button" aria-label="Decrease" (click)="adjustComponentQty(componentPageStart() + j, -1)" [disabled]="c.quantity <= 1">
+                            <i class="bi bi-dash"></i>
+                          </button>
+                          <span>{{ c.quantity }}</span>
+                          <button type="button" aria-label="Increase" (click)="adjustComponentQty(componentPageStart() + j, 1)">
+                            <i class="bi bi-plus"></i>
+                          </button>
+                        </div>
+                      </td>
+                      <td class="text-end fw-semibold">Rs. {{ componentLineCost(c) | number:'1.2-2' }}</td>
+                      <td class="text-end">
+                        <button type="button" class="comp-remove" aria-label="Remove component" title="Remove" (click)="removeComponent(componentPageStart() + j)">
+                          <i class="bi bi-x-lg"></i>
+                        </button>
+                      </td>
+                    </ng-container>
+                  </tr>
+                  <tr class="filler-row" *ngFor="let f of componentFillers()" aria-hidden="true">
+                    <td colspan="6"></td>
+                  </tr>
+                </tbody>
+              </table>
+              <ng-template #noComponents>
+                <div class="component-empty">
+                  <i class="bi bi-box-seam me-1"></i>No components yet. Search above to add the products packed in this kit.
+                </div>
+              </ng-template>
+            </div>
+          </div>
+
+          <!-- Packing Cost -->
+          <div class="col-md-3">
+            <label class="form-label form-label-sm">Packing Cost per Kit (Rs.)</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-box2"></i></span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                step="0.10"
+                min="0"
+                [(ngModel)]="formData.packingCost"
+              />
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Decrease"
+                (click)="adjustFormPackingCost(-0.1, $event)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Increase"
+                (click)="adjustFormPackingCost(0.1, $event)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Estimated Kit Cost -->
+          <div class="col-md-3">
+            <label class="form-label form-label-sm">Estimated Kit Cost (Rs.)</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calculator"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm readonly-cost-input"
+                [value]="formKitCost() | number:'1.2-2'"
+                [title]="'Components Rs. ' + (formComponentsCost() | number:'1.2-2') + ' + packing Rs. ' + ((formData.packingCost || 0) | number:'1.2-2')"
+                readonly
+                tabindex="-1"
+              />
+              <span class="input-group-text calc-tag">Auto</span>
+            </div>
+          </div>
+
+          <!-- Reorder Level -->
+          <div class="col-md-3">
+            <label class="form-label form-label-sm">Reorder Level (kits)</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-bell"></i></span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                min="0"
+                [(ngModel)]="formData.minStock"
+              />
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Decrease"
+                (click)="adjustFormMinStock(-5, $event)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Increase"
+                (click)="adjustFormMinStock(5, $event)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
 
           <!-- Product Type (General vs Private Label) -->
-          <div class="col-12 pt-1">
+          <div class="col-md-3">
+            <label class="form-label form-label-sm">Product Type</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-award"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.isPrivateLabel">
+                <option [ngValue]="false">General</option>
+                <option [ngValue]="true">Private Label</option>
+              </select>
+            </div>
+          </div>
+          </ng-container>
+
+          <!-- Product Type (General vs Private Label) -->
+          <div class="col-12 pt-1" *ngIf="formData.kind === 'Single'">
             <div class="radio-config-box h-100">
               <div class="d-flex align-items-center justify-content-between gap-3">
                 <label class="form-label form-label-sm mb-0">
@@ -709,11 +939,14 @@
         <div class="product-summary-box p-2 px-3 rounded-3 mb-2 d-flex align-items-center justify-content-between flex-wrap gap-3 flex-shrink-0">
           <div class="d-flex align-items-center gap-2">
             <div class="avatar">
-              <i class="bi bi-box-seam"></i>
+              <i class="bi" [class.bi-box-seam]="kindOf(vp) === 'Single'" [class.bi-boxes]="kindOf(vp) === 'Kit'"></i>
             </div>
             <div>
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="fw-semibold text-black fs-6">{{ vp.name }}</span>
+                <span *ngIf="kindOf(vp) === 'Kit'" class="kit-badge">
+                  <i class="bi bi-boxes"></i> Kit · {{ kitItemCount(vp) }} items
+                </span>
                 <span *ngIf="vp.isPrivateLabel" class="private-label-badge" title="Private Label Product">
                   <i class="bi bi-award-fill"></i> Private Label
                 </span>
@@ -723,6 +956,7 @@
               </div>
             </div>
           </div>
+
           <span
             class="status-badge"
             [class.status-active]="vp.status === 'Active'"
@@ -736,7 +970,7 @@
         <!-- 3-Card Cost & Inventory Metric Strip -->
         <div class="row g-2 mb-2 flex-shrink-0">
           <!-- Unit Cost (shows range if variant across batches) -->
-          <div class="col-sm-6 col-md-4">
+          <div class="col-sm-6" [class.col-md-4]="kindOf(vp) === 'Single'" [class.col-md-3]="kindOf(vp) === 'Kit'">
             <div class="metric-card p-2 px-3 rounded-3 h-100">
               <div class="metric-label text-muted small">Unit Cost</div>
               <div class="fw-bold text-black fs-5">{{ costDisplay(vp) }}</div>
@@ -745,7 +979,7 @@
           </div>
 
           <!-- Nearest Expiry Date -->
-          <div class="col-sm-6 col-md-4">
+          <div class="col-sm-6" [class.col-md-4]="kindOf(vp) === 'Single'" [class.col-md-3]="kindOf(vp) === 'Kit'">
             <div class="metric-card p-2 px-3 rounded-3 h-100">
               <div class="metric-label text-muted small">Nearest Expiry</div>
               <div class="fw-bold text-black fs-5">
@@ -766,11 +1000,32 @@
           </div>
 
           <!-- Total Stock -->
-          <div class="col-sm-6 col-md-4">
+          <div class="col-sm-6" [class.col-md-4]="kindOf(vp) === 'Single'" [class.col-md-3]="kindOf(vp) === 'Kit'">
             <div class="metric-card p-2 px-3 rounded-3 h-100">
               <div class="metric-label text-muted small">Total Finished Stock</div>
               <div class="fw-bold text-black fs-5">{{ vp.currentStock | number }} <span class="fs-6 fw-normal text-muted">units</span></div>
-              <div class="sub-text text-muted">Across {{ (vp.batches || []).length }} batch(es)</div>
+              <div class="sub-text text-muted">
+                <ng-container *ngIf="kindOf(vp) === 'Single'">Across {{ (vp.batches || []).length }} batch(es)</ng-container>
+                <ng-container *ngIf="kindOf(vp) === 'Kit'">{{ (vp.batches || []).length }} batch(es) · {{ maxAssemblable(vp) | number }} more possible</ng-container>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kit Contents -->
+          <div class="col-sm-6 col-md-3" *ngIf="kindOf(vp) === 'Kit'">
+            <div class="metric-card kit-contents-card p-2 px-3 rounded-3 h-100">
+              <div class="metric-label text-muted small">Kit Contents</div>
+              <ul class="kit-contents-list">
+                <li *ngFor="let c of (vp.components || []).slice(0, 3)"
+                    [title]="(productById(c.productId)?.name || 'Unknown product') + ' · ' + (productById(c.productId)?.currentStock ?? 0) + ' in stock'">
+                  <strong>{{ c.quantity }}×</strong>
+                  <span>{{ productById(c.productId)?.name || 'Unknown product' }}</span>
+                </li>
+                <li class="more" *ngIf="(vp.components || []).length > 3" [title]="kitContentsText(vp)">
+                  +{{ (vp.components || []).length - 3 }} more
+                </li>
+              </ul>
+              <div class="sub-text text-muted" *ngIf="vp.packingCost">+ packing Rs. {{ vp.packingCost | number:'1.2-2' }}</div>
             </div>
           </div>
         </div>
@@ -804,7 +1059,7 @@
                 </button>
               </div>
             </div>
-            <button type="button" class="btn btn-outline-dark btn-sm py-1 px-2" style="font-size: 0.75rem;" (click)="openAddBatchModal(vp)">
+            <button type="button" class="btn btn-outline-dark btn-sm py-1 px-2" style="font-size: 0.75rem;" (click)="openStockAction(vp)">
               <i class="bi bi-plus-circle me-1"></i> Add Batch
             </button>
           </div>
@@ -827,6 +1082,10 @@
                 <tr *ngFor="let b of pagedProductBatches()">
                   <td>
                     <span class="code-badge">{{ b.batchNumber }}</span>
+                    <span class="batch-sources" *ngIf="b.sources?.length" title="Component batches used">
+                      <i class="bi bi-diagram-2"></i>
+                      <span *ngFor="let src of b.sources; let last = last" [title]="productById(src.productId)?.name || ''">{{ src.batchNumber }} ×{{ src.quantity }}{{ last ? '' : ',' }}</span>
+                    </span>
                   </td>
                   <td>{{ b.mfgDate | date:'dd MMM yyyy' }}</td>
                   <td>
@@ -852,7 +1111,7 @@
                 </tr>
                 <tr *ngIf="allProductBatches().length === 0" class="empty-row">
                   <td colspan="6" class="text-center py-3 text-muted">
-                    No production batches recorded yet for this product.
+                    {{ kindOf(vp) === 'Kit' ? 'No kit batches yet. Use Add Batch to build stock from component stock.' : 'No production batches recorded yet for this product.' }}
                   </td>
                 </tr>
               </tbody>
@@ -893,7 +1152,7 @@
 
       <!-- Modal Footer -->
       <div class="modal-footer border-0 px-4 pb-3 pt-2 gap-2">
-        <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="openAddBatchModal(vp)">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="openStockAction(vp)">
           <i class="bi bi-plus-circle"></i> Add Batch
         </button>
         <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="managePricing(vp, true); closeViewModal()">
@@ -1156,3 +1415,199 @@
   </div>
 </div>
 <div class="modal-backdrop fade show" *ngIf="showBatchModal()" (click)="closeBatchModal()"></div>
+
+<!-- Assemble Kit Modal -->
+<div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" *ngIf="showAssembleModal() && assembleProduct() as kp" (click)="closeAssembleModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered assemble-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0" *ngIf="assemblyPlan() as plan">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 pt-3 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-plus-circle-fill me-2 text-black-50"></i>
+            Add Kit Batch
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeAssembleModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          Build {{ kp.name }} ({{ kp.sku }}) from component stock. Earliest-expiring component batches are used first.
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 py-2">
+        <div class="row g-2">
+          <!-- Quantity -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm w-100">
+              Kits to Assemble
+              <button type="button" class="label-link float-end" (click)="setAssembleMax()" [disabled]="plan.maxKits === 0">
+                Max {{ plan.maxKits | number }}
+              </button>
+            </label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-boxes"></i></span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                min="1"
+                [(ngModel)]="assembleForm.quantity"
+                autofocus
+              />
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Decrease"
+                (click)="adjustAssembleQty(-5, $event)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button
+                class="btn btn-outline theme-secondary input-group-btn"
+                type="button"
+                aria-label="Increase"
+                (click)="adjustAssembleQty(5, $event)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Batch Number -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Kit Batch / Lot Number</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-upc"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm text-uppercase"
+                [(ngModel)]="assembleForm.batchNumber"
+              />
+            </div>
+          </div>
+
+          <!-- Assembly Date -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Assembly Date</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-check"></i></span>
+              <input
+                type="date"
+                class="form-control form-control-sm"
+                [(ngModel)]="assembleForm.mfgDate"
+              />
+            </div>
+          </div>
+
+          <!-- Component consumption plan -->
+          <div class="col-12 pt-1">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <h6 class="form-section-title mb-0">
+                <i class="bi bi-diagram-2 me-2"></i>Component Stock to Use
+                <span class="short-tag ms-2" *ngIf="shortLineCount(plan) > 0 && assembleTotalPages(plan) > 1">
+                  · {{ shortLineCount(plan) }} component(s) short
+                </span>
+              </h6>
+              <div class="batch-inline-pager d-flex align-items-center gap-2" *ngIf="assembleTotalPages(plan) > 1">
+                <span class="text-muted small">
+                  <strong class="text-black">{{ (assemblePage - 1) * assemblePageSize + 1 }}–{{ (assemblePage - 1) * assemblePageSize + pagedAssemblyLines(plan).length }}</strong>
+                  of <strong class="text-black">{{ plan.lines.length }}</strong>
+                </span>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Components page navigation">
+                  <button type="button" class="btn btn-outline-dark pager-arrow-btn" title="Previous components"
+                          [disabled]="assemblePage <= 1" (click)="goToAssemblePage(plan, assemblePage - 1)">
+                    <i class="bi bi-chevron-left"></i>
+                  </button>
+                  <button type="button" class="btn btn-outline-dark pager-arrow-btn" title="Next components"
+                          [disabled]="assemblePage >= assembleTotalPages(plan)" (click)="goToAssemblePage(plan, assemblePage + 1)">
+                    <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <table class="component-table assemble-table">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th class="text-center">Per Kit</th>
+                  <th class="text-end">Needed</th>
+                  <th class="text-end">Available</th>
+                  <th>Batches Used (FIFO)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let l of pagedAssemblyLines(plan)" [class.is-short]="l.short">
+                  <td>
+                    <span class="comp-name" [title]="l.product.name">{{ l.product.name }}</span>
+                    <span class="comp-sku">{{ l.product.sku }}</span>
+                  </td>
+                  <td class="text-center">{{ l.perKit }}</td>
+                  <td class="text-end fw-semibold">{{ l.required | number }}</td>
+                  <td class="text-end">
+                    <span [class.text-danger]="l.short">{{ l.available | number }}</span>
+                  </td>
+                  <td>
+                    <span class="short-tag" *ngIf="l.short">
+                      <i class="bi bi-exclamation-triangle-fill"></i> Short by {{ (l.required - l.available) | number }}
+                    </span>
+                    <ng-container *ngIf="!l.short">
+                      <span class="pick-chip" *ngFor="let pk of l.picks" [title]="'Expires ' + (pk.batch.expiryDate | date:'dd MMM yyyy')">
+                        {{ pk.batch.batchNumber }} <strong>×{{ pk.quantity | number }}</strong>
+                      </span>
+                      <span class="text-muted" *ngIf="!l.picks.length">—</span>
+                    </ng-container>
+                  </td>
+                </tr>
+                <tr class="filler-row" *ngFor="let f of assembleFillers(plan)" aria-hidden="true">
+                  <td colspan="5"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Result summary -->
+          <div class="col-12">
+            <div class="assemble-summary">
+              <div>
+                <span class="sum-label">Kit Expiry</span>
+                <span class="sum-value">{{ plan.canAssemble && plan.expiryDate ? (plan.expiryDate | date:'dd MMM yyyy') : '—' }}</span>
+                <span class="sum-hint">Earliest component expiry</span>
+              </div>
+              <div>
+                <span class="sum-label">Unit Cost</span>
+                <span class="sum-value">{{ plan.canAssemble ? 'Rs. ' + (plan.unitCost | number:'1.2-2') : '—' }}</span>
+                <span class="sum-hint">Components + packing Rs. {{ (kp.packingCost || 0) | number:'1.2-2' }}</span>
+              </div>
+              <div>
+                <span class="sum-label">Kit Stock After</span>
+                <span class="sum-value">{{ (kp.currentStock + (plan.canAssemble ? plan.quantity : 0)) | number }} kits</span>
+                <span class="sum-hint">Currently {{ kp.currentStock | number }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <span class="assemble-warning me-auto" *ngIf="!plan.canAssemble && plan.quantity > 0">
+          <i class="bi bi-exclamation-circle"></i>
+          {{ plan.maxKits > 0 ? 'Not enough component stock. Up to ' + plan.maxKits + ' kit(s) can be assembled.' : 'Not enough component stock to assemble this kit.' }}
+        </span>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="closeAssembleModal()">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" [disabled]="!plan.canAssemble" (click)="confirmAssemble()">
+          <i class="bi bi-check-circle"></i> Assemble {{ plan.quantity | number }} Kit{{ plan.quantity === 1 ? '' : 's' }}
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showAssembleModal()" (click)="closeAssembleModal()"></div>
