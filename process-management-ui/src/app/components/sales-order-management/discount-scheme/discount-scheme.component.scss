@@ -1,0 +1,854 @@
+@import 'variables';
+@import 'mixins';
+
+// ── Page Shell ──────────────────────────────────────────────────────────────
+.discount-scheme-page {
+  padding: 0.25rem 0;
+}
+
+// ── Page Header ──────────────────────────────────────────────────────────────
+.page-header {
+  .page-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: $dark-primary;
+  }
+
+  .page-subtitle {
+    font-size: 0.85rem;
+    color: $dark-muted;
+  }
+}
+
+// ── Filter Bar ────────────────────────────────────────────────────────────────
+.filter-bar {
+  .search-wrapper {
+    position: relative;
+    min-width: 260px;
+
+    .search-input {
+      @include pms-form-control;
+      padding-left: 2.25rem;
+      padding-right: 2.25rem;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.85rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: $dark-muted;
+      font-size: 0.88rem;
+      line-height: 1;
+      z-index: 5;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 0.85rem;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 0;
+      color: $dark-muted;
+      font-size: 0.95rem;
+      line-height: 1;
+      z-index: 5;
+      text-decoration: none;
+      border: 0;
+      background: transparent;
+      transition: color 0.15s ease-in-out;
+
+      &:hover {
+        color: $dark-primary;
+      }
+    }
+  }
+
+  .type-filter {
+    min-width: 190px;
+
+    .form-select {
+      @include pms-form-control;
+    }
+  }
+
+  .status-filter {
+    .btn {
+      min-width: 68px;
+    }
+  }
+}
+
+// ── Table Card ────────────────────────────────────────────────────────────────
+.table-card {
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+
+  .table {
+    --bs-table-bg: #ffffff;
+    --bs-table-striped-bg: rgba(0, 0, 0, 0.035);
+  }
+
+  thead tr th {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: $dark-muted;
+    white-space: nowrap;
+  }
+
+  thead tr th:first-child,
+  tbody tr th:first-child,
+  tbody tr td:first-child {
+    padding-left: 1.5rem;
+  }
+
+  tbody th,
+  tbody td {
+    color: #000;
+  }
+
+  .table-footer {
+    padding: 0.75rem 1.5rem;
+    font-size: 0.78rem;
+    color: $text-placeholder;
+    background: $bg-surface-subtle;
+
+    .pagination {
+      --bs-pagination-color: #{$dark-primary};
+      --bs-pagination-bg: transparent;
+      --bs-pagination-border-width: 1px;
+      --bs-pagination-border-color: #{$dark-primary};
+      --bs-pagination-hover-color: #ffffff;
+      --bs-pagination-hover-bg: #{$dark-primary};
+      --bs-pagination-hover-border-color: #{$dark-primary};
+      --bs-pagination-focus-color: #ffffff;
+      --bs-pagination-focus-bg: #{$dark-primary};
+      --bs-pagination-focus-box-shadow: 0 0 0 0.15rem rgba(26, 31, 46, 0.18);
+      --bs-pagination-active-color: #ffffff;
+      --bs-pagination-active-bg: #{$dark-primary};
+      --bs-pagination-active-border-color: #{$dark-primary};
+      --bs-pagination-disabled-color: #{$dark-primary};
+      --bs-pagination-disabled-bg: transparent;
+      --bs-pagination-disabled-border-color: #{$dark-primary};
+
+      .page-item.disabled {
+        cursor: not-allowed;
+
+        .page-link {
+          opacity: 0.45;
+          pointer-events: none;
+        }
+      }
+
+      .page-link:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+
+      .page-link {
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+
+        &:focus {
+          outline: 0;
+        }
+      }
+    }
+  }
+}
+
+// ── Avatar (Solid Black Circle with White Icon) ──────────────────────────────
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #000000;
+  color: #ffffff;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+// ── Orders Applied Chip ──────────────────────────────────────────────────
+.usage-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: $dark-secondary;
+  background-color: $bg-surface-subtle;
+  border: 1px solid $border-light;
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+}
+
+// ── Status Badge ─────────────────────────────────────────────────────────────
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.28em 0.7em;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.15s;
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &.status-active {
+    background: #dcfce7;
+    color: #16a34a;
+  }
+
+  &.status-inactive {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+
+  &.status-scheduled { background: #e0f2fe; color: #0369a1; }
+  &.status-expired   { background: #f3f4f6; color: #6b7280; }
+}
+
+// ── Native Bootstrap Modal Customization ─────────────────────────────────────
+.modal-content {
+  border-radius: 12px;
+  background-color: $bg-surface;
+
+  .modal-title {
+    color: $dark-primary;
+  }
+
+  .modal-subtitle {
+    font-size: 0.8125rem;
+    color: $dark-muted;
+  }
+
+  .modal-field-desc {
+    font-size: 0.775rem;
+    color: $dark-muted;
+  }
+
+  .form-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: $dark-primary;
+    margin-bottom: 0.35rem;
+  }
+
+  .input-group-text {
+    background-color: $bg-surface-subtle;
+    border-color: $border-color;
+    color: $dark-secondary;
+    font-size: 0.85rem;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+
+  .form-control,
+  .form-select {
+    @include pms-form-control;
+  }
+
+  .form-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-right: 0;
+
+    .form-check-input {
+      --bs-form-check-bg: #ffffff;
+      background-color: #ffffff;
+      border: 1.5px solid #94a3b8;
+      cursor: pointer;
+      margin-top: 0;
+      float: none;
+
+      &:not(:checked) {
+        background-color: #ffffff;
+        border-color: #94a3b8;
+      }
+
+      &:focus {
+        border-color: $dark-primary;
+        box-shadow: $focus-ring;
+      }
+
+      &:checked {
+        background-color: $dark-primary;
+        border-color: $dark-primary;
+      }
+    }
+
+    .form-check-label {
+      color: $dark-primary;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+  }
+
+  .input-group:focus-within {
+    .input-group-text {
+      border-color: $dark-primary;
+      background-color: $bg-surface;
+      color: $dark-primary;
+    }
+  }
+
+  .modal-btn {
+    width: 105px;
+    min-width: 105px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    background-color: transparent;
+    border-color: $dark-primary;
+    color: $dark-primary;
+    font-weight: 500;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+    &:hover {
+      background-color: $dark-primary;
+      border-color: $dark-primary;
+      color: #ffffff;
+    }
+
+    &:active {
+      background-color: $dark-active;
+      border-color: $dark-active;
+      color: #ffffff;
+    }
+  }
+}
+
+// ── Discount Scheme Specifics ────────────────────────────────────────────────
+.scheme-name {
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.scheme-sub {
+  font-size: 0.73rem;
+  font-weight: 500;
+  color: $dark-muted;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.percent-chip {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #047857;
+}
+
+.validity-text {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: $dark-primary;
+  white-space: nowrap;
+}
+
+.validity-label {
+  display: inline-block;
+  width: 2.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: $dark-muted;
+}
+
+.scheme-code {
+  font-weight: 700;
+  color: $dark-secondary;
+  letter-spacing: 0.02em;
+}
+
+// ── Input Group +/- Buttons (matches other pricing forms) ────────────────────
+.modal-content .input-group-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.5rem;
+  background-color: $bg-surface-subtle;
+  border: 1px solid $border-color;
+  color: $dark-secondary;
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+  &:hover {
+    background-color: $dark-primary;
+    border-color: $dark-primary;
+    color: #ffffff;
+    z-index: 3;
+  }
+
+  &:active {
+    background-color: $dark-active;
+    border-color: $dark-active;
+    color: #ffffff;
+  }
+}
+
+// Fixed layout: column widths come from the header, not from the rows on the
+// current page, so paging never resizes columns or rows.
+.scheme-table {
+  table-layout: fixed;
+  width: 100%;
+  // Below this the table scrolls sideways instead of crushing the text columns.
+  min-width: 1000px;
+
+  tbody td,
+  tbody th {
+    overflow: hidden;
+  }
+
+  .scheme-name span,
+  .validity-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .usage-chip {
+    white-space: nowrap;
+  }
+
+  .scope-chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.preset-btn { font-size: 0.75rem; }
+
+// ── Table: Products & Conditions ─────────────────────────────────────────────
+.scope-chip {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: $dark-secondary;
+  background: $bg-surface-subtle;
+  border: 1px solid $border-light;
+
+  &.scope-selected { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+}
+
+// One condition at a time, with arrows when a scheme has several.
+.cond-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.cond-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: $dark-primary;
+  // Up to two lines so every row keeps the same height.
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+
+  i { color: $dark-muted; }
+}
+
+.cond-nav {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.1rem;
+}
+
+.cond-count {
+  min-width: 1.6rem;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: $dark-muted;
+}
+
+.cond-arrow {
+  width: 19px;
+  height: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 0.7rem;
+  color: $dark-primary;
+  background: transparent;
+  border: 1px solid $border-color;
+  border-radius: 50%;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover:not(:disabled) { background: $dark-primary; border-color: $dark-primary; color: #fff; }
+  &:disabled { opacity: 0.35; cursor: not-allowed; }
+}
+
+// ── Form: Condition Rows & Product Picker ────────────────────────────────────
+.cond-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.cond-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $dark-primary;
+  background: $bg-surface-subtle;
+  border: 1px solid $border-color;
+  border-radius: 20px;
+  padding: 0.15rem 0.35rem 0.15rem 0.6rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+
+  .chip-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  i, .chip-remove { flex: none; }
+
+  &:hover { border-color: $dark-primary; }
+
+  &.active {
+    background: $dark-primary;
+    border-color: $dark-primary;
+    color: #fff;
+  }
+
+  .chip-remove {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    line-height: 1;
+  }
+}
+
+// Same height as the editor row, so the modal doesn't jump when it appears.
+.cond-hint {
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+}
+
+.condition-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  .cond-type      { width: 200px; flex: none; }
+  .cond-metric    { flex: 1 1 0; min-width: 150px; }
+  .cond-threshold { flex: 1 1 0; min-width: 140px; max-width: 210px; }
+  .cond-window    { width: 140px; flex: none; }
+}
+
+// Live summary of the configured discount (dotted box, same height as an input).
+.condition-preview {
+  min-height: 31px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: $dark-primary;
+  background: $bg-surface-subtle;
+  border: 1px dashed $border-color;
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+
+  // At most two lines; the full text is in the tooltip.
+  .preview-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+// Fixed-height product picker: a select-like button with a checklist overlay.
+.applies-row {
+  min-height: 31px;
+}
+
+// ── Search & Add Products (tag field + type-ahead) ──────────────────────────
+.product-tags {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.tag-field {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 31px;
+  padding: 0 0.5rem 0 0.3rem;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid $border-color;
+  border-radius: 0.375rem;
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &.focused {
+    border-color: $dark-primary;
+    box-shadow: $focus-ring;
+  }
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 150px;
+  padding: 0.1rem 0.3rem 0.1rem 0.55rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: $dark-primary;
+  background: $bg-surface-subtle;
+  border: 1px solid $border-color;
+  border-radius: 20px;
+
+  .tag-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  .chip-remove {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: $dark-muted;
+    padding: 0;
+    line-height: 1;
+
+    &:hover { color: $dark-primary; }
+  }
+}
+
+.tag-more {
+  border: 0;
+  line-height: 1.4;
+  cursor: pointer;
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  background: $dark-primary;
+  border-radius: 20px;
+  padding: 0.1rem 0.45rem;
+
+  &:hover, &.open { background: $dark-active; }
+}
+
+.tag-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+}
+
+.tag-more-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0.5rem 0.6rem 0.6rem;
+  background: #fff;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+
+  .tag-more-title {
+    margin-bottom: 0.4rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: $dark-muted;
+  }
+
+  .tag-more-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .tag-chip { max-width: 100%; }
+}
+
+.tag-input {
+  flex: 1 1 80px;
+  min-width: 80px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 0.8rem;
+  color: $dark-primary;
+
+  &::placeholder { color: $text-placeholder; }
+}
+
+.tag-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: #fff;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+
+  li[role='option'] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.78rem;
+    border-radius: 6px;
+    cursor: pointer;
+
+    i { flex: none; color: $dark-muted; }
+
+    &.active { background: $bg-surface-subtle; }
+  }
+
+  .suggestion-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    color: $dark-primary;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .suggestion-pack {
+    flex: none;
+    font-size: 0.72rem;
+    color: $dark-muted;
+  }
+
+  .suggestion-empty {
+    padding: 0.6rem;
+    font-size: 0.78rem;
+    color: $dark-muted;
+    text-align: center;
+  }
+
+  .suggestion-foot {
+    margin-top: 0.2rem;
+    padding: 0.35rem 0.55rem 0.15rem;
+    border-top: 1px solid $border-light;
+    font-size: 0.7rem;
+    color: $dark-muted;
+  }
+}
+
+// Let the suggestions overlap the fields below while open.
+.scheme-modal .modal-body.menu-open {
+  overflow: visible;
+}
+
+// ── Compact Modal Helpers ────────────────────────────────────────────────────
+// Label row that also holds controls (keeps its height equal to a plain label).
+.field-head {
+  min-height: 1.6rem;
+  margin-bottom: 0.35rem;
+
+  .preset-btn {
+    padding: 0.1rem 0.5rem;
+    line-height: 1.3;
+  }
+}
+
+// Footer: status switch on the left, Reset / Save on the right.
+.scheme-footer {
+  border-top: 0;
+  background: transparent;
+}
+
+.modal-content .form-check.status-switch {
+  padding-left: 0;
+  gap: 0.6rem;
+
+  .form-check-input {
+    width: 2.25em;
+    height: 1.25em;
+    margin-left: 0;
+    border-radius: 2em;
+  }
+
+  .form-check-label { font-size: 0.85rem; }
+
+  .status-hint {
+    font-weight: 500;
+    font-size: 0.78rem;
+    color: $dark-muted;
+  }
+}
+// ── Content-Height Discount Scheme Modal ─────────────────────────────────────
+// The dialog is as tall as its content, centred, and never taller than the
+// window (minus a margin); only then does the body scroll.
+.scheme-modal {
+  --bs-modal-margin: clamp(0.75rem, 3.5vh, 2.75rem);
+  // Centre here so the dialog height can be capped by the window (Bootstrap's
+  // centred dialog uses a min-height that would override the cap).
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: var(--bs-modal-margin);
+
+  .modal-dialog {
+    width: 100%;
+    max-width: 800px;
+    max-height: 100%;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .modal-content {
+    max-height: 100%;
+  }
+}

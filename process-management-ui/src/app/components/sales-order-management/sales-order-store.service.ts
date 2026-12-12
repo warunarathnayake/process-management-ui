@@ -28,6 +28,89 @@ export interface OrderPayment {
   notes?: string;
 }
 
+export type DiscountSchemeStatus = 'Active' | 'Inactive';
+
+/** A finished product that can be sold (and targeted by a discount scheme). */
+export interface CatalogProduct {
+  sku: string;
+  name: string;
+  pack: string;
+  sellingPrice: number;
+}
+
+export type ConditionType = 'Order Total' | 'Item Quantity' | 'Customer History';
+
+export type HistoryMetric =
+  | 'Total Spend'        // past orders total >= threshold (Rs.)
+  | 'Order Count'        // number of past orders >= threshold
+  | 'Returning Customer' // at least one past order
+  | 'Bought Products'    // a past order contained one of the scheme's products
+  | 'Customer Since';    // first order at least `threshold` months before this order
+
+/**
+ * One qualifying rule of a scheme. For product-specific schemes, Order Total
+ * and Item Quantity count only the scheme's products on the order.
+ */
+export interface SchemeCondition {
+  type: ConditionType;
+  /** Rs. amount, units, past order count, or months (Customer Since). Unused for yes/no metrics. */
+  threshold: number;
+  historyMetric?: HistoryMetric;
+  /** Customer History only: count only orders from the last N months (0 = all time). */
+  windowMonths?: number;
+}
+
+/**
+ * Discount scheme. Every condition must be met (AND). A scheme with products
+ * selected discounts only those order lines. Each order line receives the
+ * single best (highest %) scheme that covers it; schemes never combine.
+ */
+export interface DiscountScheme {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  conditions: SchemeCondition[];
+  /** Empty = all products. */
+  productSkus: string[];
+  percent: number;
+  validFrom: string;
+  /** Empty = no end date. */
+  validTo: string;
+  status: DiscountSchemeStatus;
+}
+
+export interface DiscountOrderLine {
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+/** The facts about an order that discount schemes are evaluated against. */
+export interface DiscountContext {
+  lines: DiscountOrderLine[];
+  customerCode: string;
+  orderDate: string;
+  /** The order being edited, excluded from its customer's history. */
+  soNumber?: string;
+}
+
+export interface LineDiscount {
+  percent: number;
+  scheme?: DiscountScheme;
+}
+
+export interface DiscountResult {
+  /** Same order as the context lines. */
+  lines: LineDiscount[];
+  subtotal: number;
+  discount: number;
+  /** Discount as a percentage of the whole subtotal. */
+  effectivePercent: number;
+  /** Distinct schemes applied, best first. */
+  schemes: DiscountScheme[];
+}
+
 export type DerivedOrderPaymentStatus =
   | 'Paid'
   | 'Pending Clearing'
@@ -36,6 +119,227 @@ export type DerivedOrderPaymentStatus =
 
 @Injectable({ providedIn: 'root' })
 export class SalesOrderStoreService {
+  readonly productsCatalog: CatalogProduct[] = [
+    { sku: 'PRD-SKN-001', name: 'Rosewater Hydrating Face Mist',      pack: 'Bottle (100ml)',        sellingPrice: 24.00 },
+    { sku: 'PRD-SKN-002', name: 'Niacinamide 10% + Zinc Serum',       pack: 'Dropper Bottle (30ml)', sellingPrice: 28.50 },
+    { sku: 'PRD-SKN-003', name: 'Botanical Ceramide Barrier Cream',   pack: 'Jar (50g)',             sellingPrice: 34.00 },
+    { sku: 'PRD-BDY-004', name: 'Whipped Shea & Cocoa Body Butter',   pack: 'Tub (200ml)',           sellingPrice: 22.00 },
+    { sku: 'PRD-BDY-005', name: 'Exfoliating Himalayan Salt Scrub',   pack: 'Jar (200ml)',           sellingPrice: 19.50 },
+    { sku: 'PRD-HAR-006', name: 'Keratin Nourishing Hair Mask',       pack: 'Jar (200ml)',           sellingPrice: 26.00 },
+    { sku: 'PRD-HAR-007', name: 'Argan & Rosemary Scalp Oil',         pack: 'Dropper Bottle (50ml)', sellingPrice: 21.00 },
+    { sku: 'PRD-LIP-008', name: 'Tinted Peptide Overnight Lip Mask',  pack: 'Pot (15g)',             sellingPrice: 14.50 },
+    { sku: 'PRD-MAK-009', name: 'Velvet Matte Weightless Foundation', pack: 'Pump Bottle (30ml)',    sellingPrice: 38.00 },
+    { sku: 'PRD-FRG-010', name: 'Eau de Parfum - Jasmine & Oud',      pack: 'Bottle (50ml)',         sellingPrice: 65.00 },
+    { sku: 'PRD-MEN-012', name: 'Sandalwood Beard Grooming Elixir',   pack: 'Bottle (30ml)',         sellingPrice: 18.50 }
+  ];
+
+  readonly discountSchemes = signal<DiscountScheme[]>([
+    {
+      id: 1, code: 'DSC-BLK-10', name: 'Bulk Partner Tier', percent: 10,
+      conditions: [{ type: 'Order Total', threshold: 3000 }], productSkus: [],
+      description: 'High-volume distributor and partner orders',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 2, code: 'DSC-HSP-08', name: 'Hospitality & Spa Tier', percent: 8,
+      conditions: [{ type: 'Order Total', threshold: 2200 }], productSkus: [],
+      description: 'Hotel, resort, and spa replenishment orders',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 3, code: 'DSC-WHL-05', name: 'Wholesale Tier', percent: 5,
+      conditions: [{ type: 'Order Total', threshold: 1200 }], productSkus: [],
+      description: 'Standard wholesale and retail-chain orders',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 4, code: 'DSC-STR-03', name: 'Trade Starter Tier', percent: 3,
+      conditions: [{ type: 'Order Total', threshold: 750 }], productSkus: [],
+      description: 'Entry-level trade orders from new B2B customers',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 5, code: 'DSC-QTY-06', name: 'Bulk Quantity Tier', percent: 6,
+      conditions: [{ type: 'Item Quantity', threshold: 200 }], productSkus: [],
+      description: 'Orders of 200 or more units in total',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 6, code: 'DSC-LOY-07', name: 'Loyal Customer', percent: 7,
+      conditions: [{ type: 'Customer History', historyMetric: 'Total Spend', threshold: 4000, windowMonths: 0 }],
+      productSkus: [],
+      description: 'Customers whose past orders total Rs. 4,000 or more',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 7, code: 'DSC-RPT-04', name: 'Repeat Customer', percent: 4,
+      conditions: [{ type: 'Customer History', historyMetric: 'Order Count', threshold: 2, windowMonths: 0 }],
+      productSkus: [],
+      description: 'Customers with 2 or more past orders',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 8, code: 'DSC-BRB-09', name: 'Bulk Returning Buyer', percent: 9,
+      conditions: [
+        { type: 'Item Quantity', threshold: 150 },
+        { type: 'Customer History', historyMetric: 'Returning Customer', threshold: 0, windowMonths: 12 }
+      ],
+      productSkus: [],
+      description: '150+ units from customers who ordered in the last 12 months',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 9, code: 'DSC-HAR-08', name: 'Haircare Re-order', percent: 8,
+      conditions: [{ type: 'Customer History', historyMetric: 'Bought Products', threshold: 0, windowMonths: 0 }],
+      productSkus: ['PRD-HAR-006', 'PRD-HAR-007'],
+      description: 'Re-orders of hair masks and scalp oils by customers who bought them before',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 10, code: 'DSC-SRM-12', name: 'Serum Launch Promo', percent: 12,
+      conditions: [], productSkus: ['PRD-SKN-002'],
+      description: 'Introductory price on the Niacinamide serum',
+      validFrom: '2026-12-01', validTo: '2027-01-31', status: 'Active'
+    },
+    {
+      id: 11, code: 'DSC-PTN-05', name: 'Long-standing Partner', percent: 5,
+      conditions: [{ type: 'Customer History', historyMetric: 'Customer Since', threshold: 6 }],
+      productSkus: [],
+      description: 'Customers whose first order was at least 6 months ago',
+      validFrom: '2026-01-01', validTo: '', status: 'Active'
+    },
+    {
+      id: 12, code: 'DSC-XMS-10', name: 'Christmas Season', percent: 10,
+      conditions: [{ type: 'Order Total', threshold: 500 }], productSkus: [],
+      description: 'Christmas promotion on orders from Rs. 500',
+      validFrom: '2026-12-01', validTo: '2026-12-31', status: 'Active'
+    },
+    {
+      id: 13, code: 'DSC-AVR-12', name: 'Avurudu Season', percent: 12,
+      conditions: [{ type: 'Order Total', threshold: 500 }], productSkus: [],
+      description: 'Sinhala & Tamil New Year promotion on orders from Rs. 500',
+      validFrom: '2027-04-01', validTo: '2027-04-20', status: 'Active'
+    }
+  ]);
+
+  /** True when the scheme is Active and its validity period covers the date (YYYY-MM-DD). */
+  isSchemeApplicable(scheme: DiscountScheme, onDate: string): boolean {
+    return (
+      scheme.status === 'Active' &&
+      (!scheme.validFrom || scheme.validFrom <= onDate) &&
+      (!scheme.validTo || scheme.validTo >= onDate)
+    );
+  }
+
+  /** Date N months before a YYYY-MM-DD date. */
+  private monthsBefore(date: string, months: number): string {
+    const d = new Date(`${date}T00:00:00`);
+    d.setMonth(d.getMonth() - months);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+
+  /**
+   * A customer's earlier orders up to a date: Confirmed, Dispatched, and
+   * Delivered orders count; Drafts and Cancelled orders do not.
+   */
+  customerPastOrders(customerCode: string, onOrBeforeDate: string, excludeSoNumber?: string): SalesOrder[] {
+    return this.salesOrders().filter(so =>
+      so.customerCode === customerCode &&
+      so.soNumber !== excludeSoNumber &&
+      so.orderDate <= onOrBeforeDate &&
+      (so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered')
+    );
+  }
+
+  private meetsHistory(c: SchemeCondition, scheme: DiscountScheme, ctx: DiscountContext, past: SalesOrder[]): boolean {
+    if (c.historyMetric === 'Customer Since') {
+      const first = past.reduce<string | null>((min, so) => (!min || so.orderDate < min ? so.orderDate : min), null);
+      return !!first && first <= this.monthsBefore(ctx.orderDate, c.threshold);
+    }
+
+    const window = c.windowMonths ?? 0;
+    const from = window > 0 ? this.monthsBefore(ctx.orderDate, window) : '';
+    const inWindow = past.filter(so => !from || so.orderDate >= from);
+
+    switch (c.historyMetric) {
+      case 'Total Spend':
+        return inWindow.reduce((sum, so) => sum + this.orderNetTotal(so), 0) >= c.threshold;
+      case 'Order Count':
+        return inWindow.length >= c.threshold;
+      case 'Returning Customer':
+        return inWindow.length > 0;
+      case 'Bought Products': {
+        const skus = scheme.productSkus;
+        return inWindow.some(so => so.items.some(i => !skus.length || skus.includes(i.productSku)));
+      }
+      default:
+        return false;
+    }
+  }
+
+  /** Which order lines a scheme discounts (empty when it does not apply). */
+  private schemeLineIndexes(scheme: DiscountScheme, ctx: DiscountContext, past: SalesOrder[]): number[] {
+    if (!this.isSchemeApplicable(scheme, ctx.orderDate)) return [];
+
+    const eligible = ctx.lines
+      .map((line, idx) => ({ line, idx }))
+      .filter(({ line }) =>
+        line.quantity > 0 && (!scheme.productSkus.length || scheme.productSkus.includes(line.sku))
+      );
+    if (!eligible.length) return [];
+
+    const scopeTotal = eligible.reduce((sum, { line }) => sum + line.quantity * line.unitPrice, 0);
+    const scopeUnits = eligible.reduce((sum, { line }) => sum + line.quantity, 0);
+
+    const allMet = scheme.conditions.every(c => {
+      switch (c.type) {
+        case 'Order Total':      return scopeTotal >= c.threshold;
+        case 'Item Quantity':    return scopeUnits >= c.threshold;
+        case 'Customer History': return this.meetsHistory(c, scheme, ctx, past);
+      }
+    });
+    return allMet ? eligible.map(e => e.idx) : [];
+  }
+
+  /**
+   * Discounts for an order: each line receives the single best scheme that
+   * covers it (highest %; on a tie, the product-specific scheme).
+   */
+  evaluateDiscounts(ctx: DiscountContext): DiscountResult {
+    const past = this.customerPastOrders(ctx.customerCode, ctx.orderDate, ctx.soNumber);
+    const best: LineDiscount[] = ctx.lines.map(() => ({ percent: 0 }));
+
+    for (const scheme of this.discountSchemes()) {
+      for (const idx of this.schemeLineIndexes(scheme, ctx, past)) {
+        const current = best[idx];
+        const better =
+          scheme.percent > current.percent ||
+          (scheme.percent === current.percent && !!current.scheme &&
+            scheme.productSkus.length > 0 && current.scheme.productSkus.length === 0);
+        if (better) {
+          best[idx] = { percent: scheme.percent, scheme };
+        }
+      }
+    }
+
+    const subtotal = this.round2(ctx.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0));
+    const discount = this.round2(
+      ctx.lines.reduce((sum, l, i) => sum + l.quantity * l.unitPrice * best[i].percent / 100, 0)
+    );
+    const schemes = [...new Set(best.map(b => b.scheme).filter((s): s is DiscountScheme => !!s))]
+      .sort((a, b) => b.percent - a.percent);
+
+    return {
+      lines: best,
+      subtotal,
+      discount,
+      effectivePercent: subtotal > 0 ? this.round2((discount / subtotal) * 100) : 0,
+      schemes
+    };
+  }
+
   readonly salesOrders = signal<SalesOrder[]>([
     {
       id: 1,
@@ -349,10 +653,36 @@ export class SalesOrderStoreService {
     return Math.round(v * 100) / 100;
   }
 
+  orderSubtotal(so: SalesOrder): number {
+    return this.round2(so.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0));
+  }
+
+  /**
+   * Discount amount of an order. Orders saved with per-line discounts use
+   * them; older orders use their single order-level discount %.
+   */
+  orderDiscountAmount(so: SalesOrder): number {
+    if (so.items.some(i => i.discountPercent !== undefined)) {
+      return this.round2(
+        so.items.reduce((sum, i) => sum + i.quantity * i.unitPrice * (i.discountPercent ?? 0) / 100, 0)
+      );
+    }
+    return this.round2(this.orderSubtotal(so) * (so.discountPercent || 0) / 100);
+  }
+
   orderNetTotal(so: SalesOrder): number {
-    const subtotal = this.round2(so.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0));
-    const discount = this.round2(subtotal * (so.discountPercent || 0) / 100);
-    return this.round2(subtotal - discount);
+    return this.round2(this.orderSubtotal(so) - this.orderDiscountAmount(so));
+  }
+
+  /** Names of every scheme an order received (order-level or per line). */
+  orderSchemeNames(so: SalesOrder): string[] {
+    const names = new Set<string>();
+    if (so.items.some(i => i.discountPercent !== undefined)) {
+      so.items.forEach(i => i.discountScheme && names.add(i.discountScheme));
+    } else if (so.discountScheme) {
+      names.add(so.discountScheme);
+    }
+    return [...names];
   }
 
   orderSettledPaid(soNumber: string): number {

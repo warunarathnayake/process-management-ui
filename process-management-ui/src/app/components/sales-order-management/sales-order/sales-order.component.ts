@@ -3,7 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
-import { DerivedOrderPaymentStatus, SalesOrderStoreService } from '../sales-order-store.service';
+import {
+  CatalogProduct,
+  DerivedOrderPaymentStatus,
+  DiscountResult,
+  SalesOrderStoreService
+} from '../sales-order-store.service';
 
 export type SalesOrderStatus =
   | 'Draft'
@@ -12,19 +17,16 @@ export type SalesOrderStatus =
   | 'Delivered'
   | 'Cancelled';
 
-export interface DiscountSchemeRule {
-  code: string;
-  name: string;
-  percent: number;
-  minSubtotal: number;
-}
-
 export interface SalesOrderItem {
   productSku: string;
   productName: string;
   pack: string;
   quantity: number;
   unitPrice: number;
+  /** Discount % applied to this line (set when the order is saved). */
+  discountPercent?: number;
+  /** Scheme that gave this line its discount. */
+  discountScheme?: string;
 }
 
 export interface SalesOrder {
@@ -59,12 +61,6 @@ interface CatalogCustomer {
   paymentTerms: string;
 }
 
-interface CatalogProduct {
-  sku: string;
-  name: string;
-  pack: string;
-  sellingPrice: number;
-}
 
 @Component({
   selector: 'app-sales-order',
@@ -89,19 +85,7 @@ export class SalesOrderComponent {
     { code: 'CUS-008', name: 'Little Blossom Baby Care',       paymentTerms: 'Net 15' }
   ];
 
-  readonly productsCatalog: CatalogProduct[] = [
-    { sku: 'PRD-SKN-001', name: 'Rosewater Hydrating Face Mist',      pack: 'Bottle (100ml)',        sellingPrice: 24.00 },
-    { sku: 'PRD-SKN-002', name: 'Niacinamide 10% + Zinc Serum',       pack: 'Dropper Bottle (30ml)', sellingPrice: 28.50 },
-    { sku: 'PRD-SKN-003', name: 'Botanical Ceramide Barrier Cream',   pack: 'Jar (50g)',             sellingPrice: 34.00 },
-    { sku: 'PRD-BDY-004', name: 'Whipped Shea & Cocoa Body Butter',   pack: 'Tub (200ml)',           sellingPrice: 22.00 },
-    { sku: 'PRD-BDY-005', name: 'Exfoliating Himalayan Salt Scrub',   pack: 'Jar (200ml)',           sellingPrice: 19.50 },
-    { sku: 'PRD-HAR-006', name: 'Keratin Nourishing Hair Mask',       pack: 'Jar (200ml)',           sellingPrice: 26.00 },
-    { sku: 'PRD-HAR-007', name: 'Argan & Rosemary Scalp Oil',         pack: 'Dropper Bottle (50ml)', sellingPrice: 21.00 },
-    { sku: 'PRD-LIP-008', name: 'Tinted Peptide Overnight Lip Mask',  pack: 'Pot (15g)',             sellingPrice: 14.50 },
-    { sku: 'PRD-MAK-009', name: 'Velvet Matte Weightless Foundation', pack: 'Pump Bottle (30ml)',    sellingPrice: 38.00 },
-    { sku: 'PRD-FRG-010', name: 'Eau de Parfum - Jasmine & Oud',      pack: 'Bottle (50ml)',         sellingPrice: 65.00 },
-    { sku: 'PRD-MEN-012', name: 'Sandalwood Beard Grooming Elixir',   pack: 'Bottle (30ml)',         sellingPrice: 18.50 }
-  ];
+  readonly productsCatalog: CatalogProduct[] = this.orderStore.productsCatalog;
 
   readonly paymentTermsList: string[] = [
     'Cash on Delivery',
@@ -110,14 +94,6 @@ export class SalesOrderComponent {
     'Net 30',
     'Net 45',
     'Net 60'
-  ];
-
-  // Auto-evaluated from highest threshold down based on order gross subtotal
-  readonly discountSchemes: DiscountSchemeRule[] = [
-    { code: 'DSC-BLK-10', name: 'Bulk Partner Tier',      percent: 10, minSubtotal: 3000 },
-    { code: 'DSC-HSP-08', name: 'Hospitality & Spa Tier', percent: 8,  minSubtotal: 2200 },
-    { code: 'DSC-WHL-05', name: 'Wholesale Tier',         percent: 5,  minSubtotal: 1200 },
-    { code: 'DSC-STR-03', name: 'Trade Starter Tier',     percent: 3,  minSubtotal: 750 }
   ];
 
   readonly statusFilters: string[] = [
@@ -246,20 +222,39 @@ export class SalesOrderComponent {
   }
 
   // ── Order Totals & Auto Discount Scheme Evaluation ────────────────────────
-  resolveDiscountScheme(subtotal: number): DiscountSchemeRule | null {
-    return this.discountSchemes.find(s => subtotal >= s.minSubtotal) ?? null;
+  /** Per-line best discounts for the order being edited. */
+  private evaluateForm(items = this.formData.items): DiscountResult {
+    return this.orderStore.evaluateDiscounts({
+      lines: items.map(i => ({
+        sku: i.productSku,
+        quantity: Number(i.quantity) || 0,
+        unitPrice: Number(i.unitPrice) || 0
+      })),
+      customerCode: this.formData.customerCode,
+      orderDate: this.formData.orderDate,
+      soNumber: this.isEditMode() ? this.selectedSO()?.soNumber : undefined
+    });
   }
 
   orderSubtotal(so: SalesOrder): number {
-    return this.round2(so.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0));
+    return this.orderStore.orderSubtotal(so);
   }
 
   orderDiscount(so: SalesOrder): number {
-    return this.round2(this.orderSubtotal(so) * (so.discountPercent || 0) / 100);
+    return this.orderStore.orderDiscountAmount(so);
   }
 
   orderTotal(so: SalesOrder): number {
-    return this.round2(this.orderSubtotal(so) - this.orderDiscount(so));
+    return this.orderStore.orderNetTotal(so);
+  }
+
+  /** e.g. "10% · Bulk Partner Tier" or "8.4% · Haircare Re-order, Wholesale Tier". */
+  orderDiscountLabel(so: SalesOrder): string {
+    const discount = this.orderDiscount(so);
+    if (discount <= 0) return '0% · Standard Pricing';
+    const subtotal = this.orderSubtotal(so);
+    const pct = subtotal > 0 ? Math.round((discount / subtotal) * 10000) / 100 : 0;
+    return `${pct}% · ${this.orderStore.orderSchemeNames(so).join(', ') || 'Scheme'}`;
   }
 
   orderTotalUnits(so: SalesOrder): number {
@@ -275,21 +270,32 @@ export class SalesOrderComponent {
     );
   }
 
-  formMatchedScheme(): DiscountSchemeRule | null {
-    return this.resolveDiscountScheme(this.formSubtotal());
+  formDiscountResult(): DiscountResult {
+    return this.evaluateForm();
   }
 
+  /** Effective discount % across the whole order. */
   formDiscountPercent(): number {
-    return this.formMatchedScheme()?.percent ?? 0;
+    return this.formDiscountResult().effectivePercent;
   }
 
   formDiscountLabel(): string {
-    const scheme = this.formMatchedScheme();
-    return scheme ? `${scheme.percent}% · ${scheme.name}` : '0% · Standard Pricing';
+    const r = this.formDiscountResult();
+    if (r.discount <= 0) return '0% · Standard Pricing';
+    const allSame = r.schemes.length === 1 && r.lines.every(l => l.scheme === r.schemes[0]);
+    return allSame
+      ? `${r.schemes[0].percent}% · ${r.schemes[0].name}`
+      : `${r.effectivePercent}% · ${r.schemes.map(s => s.name).join(', ')}`;
+  }
+
+  /** Discount on one form line (index into formData.items). */
+  formLineDiscount(index: number): { percent: number; schemeName?: string } {
+    const line = this.formDiscountResult().lines[index];
+    return { percent: line?.percent ?? 0, schemeName: line?.scheme?.name };
   }
 
   formDiscount(): number {
-    return this.round2(this.formSubtotal() * this.formDiscountPercent() / 100);
+    return this.formDiscountResult().discount;
   }
 
   formTotal(): number {
@@ -578,8 +584,12 @@ export class SalesOrderComponent {
       };
     });
 
-    const subtotal = this.round2(items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0));
-    const matchedScheme = this.resolveDiscountScheme(subtotal);
+    // Each line keeps the discount it received, so later scheme changes do not alter saved orders.
+    const result = this.evaluateForm(items);
+    items.forEach((item, idx) => {
+      item.discountPercent = result.lines[idx].percent;
+      item.discountScheme = result.lines[idx].scheme?.name;
+    });
 
     const payload = {
       soNumber,
@@ -588,8 +598,8 @@ export class SalesOrderComponent {
       orderDate: this.formData.orderDate,
       deliveryDate: this.formData.deliveryDate,
       paymentTerms: this.formData.paymentTerms,
-      discountPercent: matchedScheme?.percent ?? 0,
-      discountScheme: matchedScheme?.name,
+      discountPercent: result.effectivePercent,
+      discountScheme: result.schemes.map(sc => sc.name).join(', ') || undefined,
       status: this.formData.status,
       notes: this.formData.notes.trim() || undefined,
       items

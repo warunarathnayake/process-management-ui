@@ -150,6 +150,16 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'discounts',
+        loadComponent: () =>
+          import('./components/sales-order-management/discount-scheme/discount-scheme.component').then(m => m.DiscountSchemeComponent)
+      },
+      {
+        path: 'discount-schemes',
+        redirectTo: 'discounts',
+        pathMatch: 'full'
+      },
+      {
         path: 'sales-payments',
         loadComponent: () =>
           import('./components/sales-order-management/order-payment/order-payment.component').then(m => m.OrderPaymentComponent)

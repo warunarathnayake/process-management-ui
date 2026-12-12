@@ -1,0 +1,582 @@
+<div class="discount-scheme-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-percent me-2 text-black-50"></i>Discount Schemes
+      </h4>
+      <p class="page-subtitle mb-0">Discounts by order total, quantity, customer history, or product. Each order line receives its single best scheme automatically.</p>
+    </div>
+    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+      <i class="bi bi-plus-circle me-1"></i> Add Scheme
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <!-- Search Input -->
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true">
+        <i class="bi bi-search"></i>
+      </span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        placeholder="Search schemes by name, code, description, or product…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button
+        *ngIf="searchQuery()"
+        type="button"
+        class="btn btn-link btn-sm search-clear-btn"
+        (click)="onSearch('')"
+        title="Clear search">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <!-- Scheme Type Filter -->
+    <div class="type-filter">
+      <select
+        class="form-select form-select-sm"
+        [ngModel]="typeFilter()"
+        (ngModelChange)="setTypeFilter($event)">
+        <option value="All">All Scheme Types</option>
+        <option *ngFor="let f of filters.slice(1)" [value]="f">{{ f }}</option>
+      </select>
+    </div>
+
+    <!-- Status Filter Buttons -->
+    <div class="btn-group status-filter" role="group" aria-label="Scheme status filter">
+      <button
+        *ngFor="let s of ['All', 'Active', 'Inactive']"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === s"
+        (click)="setStatusFilter(s)"
+      >{{ s }}</button>
+    </div>
+  </div>
+
+  <!-- Discount Schemes Table -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+      <!-- Fixed column widths: every page keeps the same layout (no jump when paging) -->
+      <table class="table table-striped align-middle mb-0 scheme-table">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 45px;">#</th>
+            <th scope="col" style="width: 46%;">Scheme</th>
+            <th scope="col" style="width: 128px;">Applies To</th>
+            <th scope="col" style="width: 54%;">Conditions</th>
+            <th scope="col" class="text-center" style="width: 90px;">Discount</th>
+            <th scope="col" style="width: 150px;">Validity</th>
+            <th scope="col" style="width: 105px;">Orders</th>
+            <th scope="col" style="width: 105px;">Status</th>
+            <th scope="col" class="text-center" style="width: 90px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Empty State -->
+          <tr *ngIf="filteredSchemes().length === 0">
+            <td colspan="9" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No discount schemes found matching your criteria.
+            </td>
+          </tr>
+
+          <!-- Scheme Rows -->
+          <tr *ngFor="let sc of paginatedSchemes(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <!-- Name & Description -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="avatar">
+                  <i class="bi bi-percent"></i>
+                </div>
+                <div class="d-flex flex-column scheme-name">
+                  <span class="fw-medium text-black">{{ sc.name }}</span>
+                  <span class="scheme-sub" [title]="sc.description || sc.code">
+                    <span class="scheme-code">{{ sc.code }}</span><ng-container *ngIf="sc.description"> · {{ sc.description }}</ng-container>
+                  </span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Products Covered -->
+            <td>
+              <span
+                class="scope-chip"
+                [class.scope-selected]="sc.productSkus.length > 0"
+                [title]="productsTitle(sc)">
+                <i class="bi me-1" [ngClass]="sc.productSkus.length ? 'bi-box-seam' : 'bi-grid'"></i>{{ productsSummary(sc) }}
+              </span>
+            </td>
+
+            <!-- Conditions (all must be met) -->
+            <td>
+<div class="cond-cell" *ngIf="sc.conditions.length; else anyOrder">
+                <span class="cond-item" [title]="conditionsSummary(sc)">
+                  <i class="bi me-1" [ngClass]="conditionIcon(shownCondition(sc).type)"></i>{{ conditionText(shownCondition(sc), sc.productSkus.length > 0) }}
+                </span>
+                <!-- Step through the scheme's conditions (all must be met) -->
+                <div class="cond-nav" *ngIf="sc.conditions.length > 1">
+                  <button type="button" class="cond-arrow" aria-label="Previous condition"
+                    [disabled]="conditionIndex(sc) === 0" (click)="stepCondition(sc, -1)">
+                    <i class="bi bi-chevron-left"></i>
+                  </button>
+                  <span class="cond-count">{{ conditionIndex(sc) + 1 }}/{{ sc.conditions.length }}</span>
+                  <button type="button" class="cond-arrow" aria-label="Next condition"
+                    [disabled]="conditionIndex(sc) === sc.conditions.length - 1" (click)="stepCondition(sc, 1)">
+                    <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+              <ng-template #anyOrder><span class="cond-item text-muted">Any order</span></ng-template>
+            </td>
+
+            <!-- Discount % -->
+            <td class="text-center">
+              <span class="percent-chip">{{ sc.percent | number:'1.0-2' }}%</span>
+            </td>
+
+            <!-- Validity -->
+            <td>
+              <div class="validity-text">
+                <span class="validity-label">From</span>{{ sc.validFrom | date:'dd MMM yyyy' }}
+              </div>
+              <div class="validity-text">
+                <span class="validity-label">To</span>
+                <ng-container *ngIf="sc.validTo; else noEnd">{{ sc.validTo | date:'dd MMM yyyy' }}</ng-container>
+                <ng-template #noEnd><span class="text-muted">No end date</span></ng-template>
+              </div>
+            </td>
+
+            <!-- Orders Applied -->
+            <td>
+              <span class="usage-chip">
+                <i class="bi bi-clipboard-check me-1 text-secondary"></i>
+                {{ ordersApplied(sc) }} {{ ordersApplied(sc) === 1 ? 'order' : 'orders' }}
+              </span>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span
+                class="status-badge"
+                [class.status-active]="sc.status === 'Active' && validity(sc) === 'Current'"
+                [class.status-scheduled]="sc.status === 'Active' && validity(sc) === 'Scheduled'"
+                [class.status-expired]="sc.status === 'Active' && validity(sc) === 'Expired'"
+                [class.status-inactive]="sc.status === 'Inactive'"
+                (click)="toggleStatus(sc)"
+                [title]="statusTitle(sc)"
+              >
+                <i class="bi" [ngClass]="statusIcon(sc)"></i>
+                {{ statusLabel(sc) }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center">
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="Edit Scheme"
+                (click)="openEditModal(sc)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-danger"
+                aria-label="Delete Scheme"
+                (click)="deleteScheme(sc)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredSchemes().length }} discount schemes
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item">
+          <i class="bi bi-pencil-square text-secondary"></i> Edit Scheme
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-trash3 text-danger"></i> Delete Scheme
+        </span>
+      </div>
+
+      <nav aria-label="Discount schemes pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() - 1)"
+              [disabled]="currentPage() === 1"
+              aria-label="Previous">
+              Previous
+            </button>
+          </li>
+          <li
+            *ngFor="let p of pageNumbers()"
+            class="page-item"
+            [class.active]="currentPage() === p">
+            <button type="button" class="page-link" (click)="goToPage(p)">{{ p }}</button>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button
+              type="button"
+              class="page-link"
+              (click)="goToPage(currentPage() + 1)"
+              [disabled]="currentPage() === totalPages()"
+              aria-label="Next">
+              Next
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+</div>
+
+<!-- Add / Edit Discount Scheme Modal -->
+<div class="modal fade show d-block scheme-modal" data-bs-theme="light" tabindex="-1" *ngIf="showModal()" (click)="closeModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Modal Header -->
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-percent me-2 text-black-50"></i>
+            {{ isEditMode() ? 'Edit Discount Scheme' : 'Add Discount Scheme' }}
+          </h5>
+          <button
+            type="button"
+            class="modal-close-btn"
+            (click)="closeModal()"
+            aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          Each order line receives only its highest qualifying discount; schemes never stack.
+        </p>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="modal-body px-4 pt-3 pb-2" [class.menu-open]="productMenuOpen || moreProductsOpen">
+        <div class="row g-3 scheme-form">
+          <!-- Scheme Name -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Scheme Name</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-percent"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="e.g. Bulk Returning Buyer"
+                [(ngModel)]="formData.name"
+              />
+            </div>
+          </div>
+
+          <!-- Scheme Code -->
+          <div class="col-md-3">
+            <label class="form-label form-label-sm">Code</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-upc"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm text-uppercase"
+                placeholder="e.g. DSC-BRB-09"
+                maxlength="15"
+                [(ngModel)]="formData.code"
+              />
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="col-md-5">
+            <label class="form-label form-label-sm">Description</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-card-text"></i></span>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Who this scheme is intended for"
+                [(ngModel)]="formData.description"
+                (keydown.enter)="saveScheme()"
+              />
+            </div>
+          </div>
+
+          <!-- Conditions (all must be met) -->
+          <div class="col-12">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 field-head">
+              <label class="form-label form-label-sm mb-0">
+                Conditions <span class="text-muted fw-normal">(all must be met)</span>
+              </label>
+              <button
+                type="button"
+                class="btn btn-outline-dark btn-sm preset-btn"
+                [disabled]="!canAddCondition()"
+                (click)="addCondition()">
+                <i class="bi bi-plus-circle me-1"></i>Add Condition
+              </button>
+            </div>
+
+            <!-- Added conditions as chips; click one to edit it below -->
+            <div class="cond-chips" *ngIf="formData.conditions.length">
+              <span
+                class="cond-chip"
+                *ngFor="let c of formData.conditions; let ci = index"
+                [class.active]="ci === editingIndex"
+                [title]="conditionText(c, productScope === 'Selected')"
+                role="button"
+                tabindex="0"
+                (click)="editCondition(ci)"
+                (keydown.enter)="editCondition(ci)">
+                <i class="bi" [ngClass]="conditionIcon(c.type)"></i>
+                <span class="chip-text">{{ conditionText(c, productScope === 'Selected') }}</span>
+                <button type="button" class="chip-remove" aria-label="Remove condition"
+                  (click)="removeCondition(ci); $event.stopPropagation()">
+                  <i class="bi bi-x"></i>
+                </button>
+              </span>
+            </div>
+
+            <!-- Single editor row for the selected condition -->
+            <div class="condition-row cond-editor" *ngIf="editingCondition as c; else noConditionHint">
+              <div class="input-group input-group-sm cond-type">
+                <span class="input-group-text"><i class="bi" [ngClass]="conditionIcon(c.type)"></i></span>
+                <select
+                  class="form-select form-select-sm"
+                  aria-label="Condition type"
+                  [ngModel]="c.type"
+                  (ngModelChange)="onConditionTypeChange(editingIndex, $event)">
+                  <option *ngFor="let t of conditionTypes" [value]="t">{{ t }}</option>
+                </select>
+              </div>
+
+              <!-- Customer history measure -->
+              <select
+                *ngIf="c.type === 'Customer History'"
+                class="form-select form-select-sm cond-metric"
+                aria-label="Customer history measure"
+                [ngModel]="c.historyMetric"
+                (ngModelChange)="onHistoryMetricChange(c, $event)">
+                <option *ngFor="let m of historyMetrics" [value]="m.value">{{ m.label }}</option>
+              </select>
+
+              <!-- Threshold -->
+              <div class="input-group input-group-sm cond-threshold" *ngIf="conditionHasThreshold(c)">
+                <span class="input-group-text fw-semibold">{{ thresholdPrefix(c) }}</span>
+                <input
+                  type="number"
+                  class="form-control form-control-sm"
+                  min="0"
+                  [step]="thresholdPrefix(c) === 'Rs.' ? 50 : 1"
+                  aria-label="Minimum value"
+                  [(ngModel)]="c.threshold"
+                />
+                <span class="input-group-text" *ngIf="thresholdSuffix(c)">{{ thresholdSuffix(c) }}</span>
+              </div>
+
+              <!-- Recent window -->
+              <select
+                *ngIf="c.type === 'Customer History' && metricHasWindow(c.historyMetric)"
+                class="form-select form-select-sm cond-window"
+                aria-label="Look back period"
+                [(ngModel)]="c.windowMonths">
+                <option *ngFor="let w of windowOptions" [ngValue]="w.value">{{ w.label }}</option>
+              </select>
+            </div>
+            <ng-template #noConditionHint>
+              <p class="modal-field-desc cond-hint mb-0">
+                <ng-container *ngIf="!formData.conditions.length; else pickOne">
+                  No conditions: {{ needsEndDate() ? 'discounts every order, so a Valid To date is required' : 'applies to every order with the selected products' }}
+                </ng-container>
+                <ng-template #pickOne>Click a condition to edit it.</ng-template>
+              </p>
+            </ng-template>
+          </div>
+
+          <!-- Products -->
+          <div class="col-12">
+            <div class="d-flex align-items-center flex-wrap gap-3 applies-row">
+              <label class="form-label form-label-sm mb-0">Applies To</label>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="radio" name="productScope" id="scopeAll"
+                  [checked]="productScope === 'All'" (change)="setProductScope('All')" />
+                <label class="form-check-label" for="scopeAll">All products</label>
+              </div>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="radio" name="productScope" id="scopeSelected"
+                  [checked]="productScope === 'Selected'" (change)="setProductScope('Selected')" />
+                <label class="form-check-label" for="scopeSelected">Selected products</label>
+              </div>
+
+              <!-- Search & add products: chips + type-ahead (max 5 suggestions, never scrolls) -->
+              <div class="product-tags" [class.invisible]="productScope !== 'Selected'">
+                <div class="tag-field" [class.focused]="productMenuOpen" (click)="tagInput.focus()">
+                  <span class="tag-chip" *ngFor="let sku of formData.productSkus.slice(0, 2)" [title]="productName(sku)">
+                    <span class="tag-chip-text">{{ productName(sku) }}</span>
+                    <button type="button" class="chip-remove" [attr.aria-label]="'Remove ' + productName(sku)"
+                      (mousedown)="$event.preventDefault()" (click)="toggleProduct(sku); $event.stopPropagation()">
+                      <i class="bi bi-x"></i>
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    class="tag-more"
+                    *ngIf="formData.productSkus.length > 2"
+                    [class.open]="moreProductsOpen"
+                    [attr.aria-expanded]="moreProductsOpen"
+                    [attr.aria-label]="'Show ' + (formData.productSkus.length - 2) + ' more products'"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="moreProductsOpen = !moreProductsOpen; productMenuOpen = false; $event.stopPropagation()">
+                    +{{ formData.productSkus.length - 2 }}
+                  </button>
+                  <input
+                    #tagInput
+                    type="text"
+                    class="tag-input"
+                    role="combobox"
+                    aria-label="Search products to add"
+                    [attr.aria-expanded]="productMenuOpen"
+                    [placeholder]="formData.productSkus.length ? 'Add more…' : 'Search products to add…'"
+                    [(ngModel)]="productSearch"
+                    (ngModelChange)="activeSuggestion = 0; productMenuOpen = true"
+                    (focus)="productMenuOpen = true; moreProductsOpen = false"
+                    (blur)="productMenuOpen = false"
+                    (keydown)="onProductKey($event)"
+                  />
+                </div>
+
+                <!-- Products hidden behind "+N" -->
+                <div class="tag-more-backdrop" *ngIf="moreProductsOpen" (click)="moreProductsOpen = false"></div>
+                <div class="tag-more-panel shadow" *ngIf="moreProductsOpen && formData.productSkus.length > 2">
+                  <div class="tag-more-title">{{ formData.productSkus.length - 2 }} more selected</div>
+                  <div class="tag-more-list">
+                    <span class="tag-chip" *ngFor="let sku of formData.productSkus.slice(2)" [title]="productName(sku)">
+                      <span class="tag-chip-text">{{ productName(sku) }}</span>
+                      <button type="button" class="chip-remove" [attr.aria-label]="'Remove ' + productName(sku)"
+                        (click)="toggleProduct(sku)">
+                        <i class="bi bi-x"></i>
+                      </button>
+                    </span>
+                  </div>
+                </div>
+
+                <ul class="tag-suggestions shadow" role="listbox" *ngIf="productMenuOpen">
+                  <li
+                    *ngFor="let p of productSuggestions(); let pi = index"
+                    role="option"
+                    [attr.aria-selected]="formData.productSkus.includes(p.sku)"
+                    [class.active]="pi === activeSuggestion"
+                    (mouseenter)="activeSuggestion = pi"
+                    (mousedown)="$event.preventDefault(); pickProduct(p.sku)">
+                    <i class="bi" [ngClass]="formData.productSkus.includes(p.sku) ? 'bi-check-circle-fill text-success' : 'bi-plus-circle'"></i>
+                    <span class="suggestion-name">{{ p.name }}</span>
+                    <span class="suggestion-pack">{{ p.pack }}</span>
+                  </li>
+                  <li class="suggestion-empty" *ngIf="!productSuggestions().length">No products match "{{ productSearch }}".</li>
+                  <li class="suggestion-foot">
+                    {{ formData.productSkus.length }} of {{ products.length }} selected ·
+                    {{ productSearch ? 'Enter to add or remove' : 'Type to search' }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Discount % -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Discount (%)</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-percent"></i></span>
+              <input
+                type="number"
+                class="form-control form-control-sm"
+                min="0"
+                max="100"
+                step="0.5"
+                [(ngModel)]="formData.percent"
+              />
+              <button class="btn btn-outline theme-secondary input-group-btn" type="button" aria-label="Decrease" (click)="adjustPercent(-0.5)">
+                <i class="bi bi-dash-circle"></i>
+              </button>
+              <button class="btn btn-outline theme-secondary input-group-btn" type="button" aria-label="Increase" (click)="adjustPercent(0.5)">
+                <i class="bi bi-plus-circle"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Valid From -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Valid From</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-event"></i></span>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="formData.validFrom" />
+            </div>
+          </div>
+
+          <!-- Valid To -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Valid To <span class="text-muted fw-normal" *ngIf="!needsEndDate()">(optional)</span></label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar-x"></i></span>
+              <input type="date" class="form-control form-control-sm" [min]="formData.validFrom" [(ngModel)]="formData.validTo" />
+            </div>
+          </div>
+
+          <!-- Live summary of the configured discount -->
+          <div class="col-12">
+            <label class="form-label form-label-sm">Summary</label>
+            <div class="condition-preview" [title]="formPreview()">
+              <span class="preview-text"><i class="bi bi-lightning-charge me-1"></i>{{ formPreview() }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="modal-footer scheme-footer px-4 pt-2 pb-4 gap-2">
+        <!-- Status: the last decision before saving -->
+        <div class="form-check form-switch status-switch me-auto mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="schemeStatusSwitch"
+            [checked]="formData.status === 'Active'"
+            (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'"
+          />
+          <label class="form-check-label" for="schemeStatusSwitch">
+            {{ formData.status }}
+            <span class="status-hint">· {{ formData.status === 'Active' ? 'Applies to new orders' : 'Not applied to new orders' }}</span>
+          </label>
+        </div>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveScheme()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" *ngIf="showModal()" (click)="closeModal()"></div>

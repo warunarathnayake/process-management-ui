@@ -635,3 +635,16 @@
     }
   }
 }
+
+// Per-line discount note under a line total.
+.line-disc {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #047857;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+  margin-left: auto;
+}
+
