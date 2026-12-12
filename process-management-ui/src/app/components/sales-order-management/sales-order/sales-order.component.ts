@@ -1,7 +1,9 @@
-import { Component, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CustomerStoreService } from '../../customer-management/customer-store.service';
+import { CustomerFormModalComponent, CustomerSavedEvent } from '../../customer-management/customer-form-modal/customer-form-modal.component';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import {
   CatalogProduct,
@@ -59,32 +61,56 @@ export interface SalesOrderFormData {
 interface CatalogCustomer {
   code: string;
   name: string;
+  /** Default terms pre-filled on new orders; empty when decided per order. */
   paymentTerms: string;
+  status: 'Active' | 'Inactive';
 }
 
 
 @Component({
   selector: 'app-sales-order',
   standalone: true,
-  imports: [CommonModule, FormsModule, AutoPageSizeDirective],
+  imports: [CommonModule, FormsModule, AutoPageSizeDirective, CustomerFormModalComponent],
   templateUrl: './sales-order.component.html',
   styleUrls: ['./sales-order.component.scss']
 })
-export class SalesOrderComponent {
+export class SalesOrderComponent implements OnInit {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly customerStore = inject(CustomerStoreService);
   private readonly orderStore = inject(SalesOrderStoreService);
 
   // ── Reference Catalogs (Customers & Finished Products) ────────────────────
-  readonly customersCatalog: CatalogCustomer[] = [
-    { code: 'CUS-001', name: 'Ceylon Luxe Spa & Wellness',     paymentTerms: 'Net 30' },
-    { code: 'CUS-002', name: 'Serene Grand Hotels & Resorts',  paymentTerms: 'Net 45' },
-    { code: 'CUS-003', name: 'Aura Botanics Retail Ltd.',      paymentTerms: 'Net 30' },
-    { code: 'CUS-004', name: 'Velvet & Vine Beauty Boutiques', paymentTerms: 'Net 15' },
-    { code: 'CUS-005', name: 'PureGlow Aesthetics Clinic',     paymentTerms: 'Advance Payment' },
-    { code: 'CUS-006', name: 'Lotus & Fern Eco Resort',        paymentTerms: 'Net 30' },
-    { code: 'CUS-007', name: "Gentlemen's Barber Co.",         paymentTerms: 'Cash on Delivery' },
-    { code: 'CUS-008', name: 'Little Blossom Baby Care',       paymentTerms: 'Net 15' }
-  ];
+  /** Every customer from the Customer Directory (used for lookups and the list filter). */
+  private readonly customerList = computed<CatalogCustomer[]>(() =>
+    this.customerStore.customers().map(c => ({
+      code: c.code,
+      name: c.name,
+      paymentTerms: c.paymentTerms ?? '',
+      status: c.status
+    }))
+  );
+  private readonly activeCustomerList = computed(() =>
+    this.customerList().filter(c => c.status === 'Active')
+  );
+
+  get customersCatalog(): CatalogCustomer[] {
+    return this.customerList();
+  }
+
+  /** Customers offered in the order form: active ones, plus the order's own customer when editing. */
+  get selectableCustomers(): CatalogCustomer[] {
+    const active = this.activeCustomerList();
+    const current = this.formData?.customerCode;
+    if (!current || active.some(c => c.code === current)) return active;
+    const own = this.customerList().find(c => c.code === current);
+    if (!own) return active;
+    if (this.selectableCache?.own !== own || this.selectableCache.active !== active) {
+      this.selectableCache = { own, active, list: [own, ...active] };
+    }
+    return this.selectableCache.list;
+  }
+  private selectableCache?: { own: CatalogCustomer; active: CatalogCustomer[]; list: CatalogCustomer[] };
 
   readonly productsCatalog: CatalogProduct[] = this.orderStore.productsCatalog;
 
@@ -199,15 +225,16 @@ export class SalesOrderComponent {
     };
   }
 
-  private emptyForm(): SalesOrderFormData {
-    const firstCus = this.customersCatalog[0];
+  private emptyForm(customerCode?: string): SalesOrderFormData {
+    // No customer is pre-selected: it must be chosen on purpose (Place Order passes one in).
+    const cus = this.activeCustomerList().find(c => c.code === customerCode);
     const today = this.todayIso();
     return {
       soNumber: this.nextSoNumber(),
-      customerCode: firstCus.code,
+      customerCode: cus?.code ?? '',
       orderDate: today,
       deliveryDate: today,
-      paymentTerms: firstCus.paymentTerms,
+      paymentTerms: cus?.paymentTerms || 'Cash on Delivery',
       status: 'Draft',
       notes: '',
       items: [this.emptyFormItem()]
@@ -454,10 +481,28 @@ export class SalesOrderComponent {
   }
 
   // ── Create / Edit Sales Order Modal Actions ───────────────────────────────
-  openAddModal(): void {
+  ngOnInit(): void {
+    // Customer Directory → "Place Order" links here with ?customer=CUS-xxx
+    this.route.queryParamMap.subscribe(params => {
+      const code = params.get('customer')?.trim().toUpperCase();
+      if (!code) return;
+
+      const cus = this.customersCatalog.find(c => c.code === code);
+      if (cus?.status === 'Active') {
+        this.openAddModal(code);
+      } else if (cus) {
+        alert(`${cus.name} is inactive and cannot place new orders.`);
+      }
+
+      // Clear the parameter so a refresh doesn't open the form again
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    });
+  }
+
+  openAddModal(customerCode?: string): void {
     this.isEditMode.set(false);
     this.selectedSO.set(null);
-    this.formData = this.emptyForm();
+    this.formData = this.emptyForm(customerCode);
     this.itemsPage.set(1);
     this.showModal.set(true);
   }
@@ -494,14 +539,28 @@ export class SalesOrderComponent {
     if (this.isEditMode() && so) {
       this.openEditModal(so);
     } else {
-      this.formData = this.emptyForm();
+      this.formData = this.emptyForm(this.formData.customerCode);
       this.itemsPage.set(1);
     }
   }
 
+  // ── New customer from the order form ──────────────────────────────────────
+  showCustomerModal = signal(false);
+
+  openNewCustomerModal(): void {
+    this.showCustomerModal.set(true);
+  }
+
+  onNewCustomerSaved(event: CustomerSavedEvent): void {
+    this.showCustomerModal.set(false);
+    if (event.customer.status !== 'Active') return;
+    this.formData.customerCode = event.customer.code;
+    this.onCustomerChange(event.customer.code);
+  }
+
   onCustomerChange(customerCode: string): void {
     const cus = this.customersCatalog.find(c => c.code === customerCode);
-    if (cus) {
+    if (cus?.paymentTerms) {
       this.formData.paymentTerms = cus.paymentTerms;
     }
   }

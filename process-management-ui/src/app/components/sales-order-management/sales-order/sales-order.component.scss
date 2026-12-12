@@ -393,6 +393,31 @@
     margin-bottom: 0.35rem;
   }
 
+  // "+ New customer" link beside the Customer label
+  .label-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1;          // keep the label row the same height as its neighbours
+    color: $dark-muted;
+    cursor: pointer;
+
+    &:hover {
+      color: $dark-primary;
+      text-decoration: underline;
+    }
+  }
+
+  // Customer select still showing "Select customer…"
+  .form-select.is-placeholder {
+    color: $text-placeholder;
+  }
+
   .input-group-text {
     background-color: $bg-surface-subtle;
     border-color: $border-color;
