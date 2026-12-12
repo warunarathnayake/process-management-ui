@@ -209,6 +209,37 @@ body {
   }
 }
 
+// ── Table Footer Layout ────────────────────────────────────
+// One row: the "Showing …" count and the pager keep their size and the
+// legend takes the space between (wrapping inside itself), so the pager
+// never drops to a new line or jumps when the page changes.
+.table-footer {
+  > span {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  > .action-legend {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    row-gap: 0.3rem;
+  }
+
+  > nav {
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  // Ellipsis between page numbers (not clickable)
+  .page-gap {
+    pointer-events: none;
+    background: transparent;
+    min-width: 2rem;
+    text-align: center;
+  }
+}
+
 // ── Table Footer Action Legend ─────────────────────────────
 .action-legend {
   display: inline-flex;

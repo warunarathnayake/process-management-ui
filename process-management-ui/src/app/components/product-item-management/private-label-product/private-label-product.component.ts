@@ -2,6 +2,7 @@ import { Component, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
+import { pageWindow } from '../../../shared/utils/pagination';
 
 export interface CatalogProductOption {
   id: number;
@@ -150,9 +151,7 @@ export class PrivateLabelProductComponent {
     Math.max(1, Math.ceil(this.filteredItems().length / this.pageSize()))
   );
 
-  pageNumbers = computed(() =>
-    Array.from({ length: this.totalPages() }, (_, i) => i + 1)
-  );
+  pageNumbers = computed(() => pageWindow(this.currentPage(), this.totalPages()));
 
   paginatedItems = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize();
