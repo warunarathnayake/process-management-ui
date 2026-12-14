@@ -649,6 +649,15 @@ export class SalesOrderComponent implements OnInit {
       item.discountScheme = result.lines[idx].scheme?.name;
     });
 
+    // Credit limit: warn before confirming an order that takes the customer over it.
+    if (this.formData.status === 'Confirmed') {
+      const orderTotal = this.round2(result.subtotal - result.discount);
+      const warning = this.creditLimitWarning(customer.code, this.formData.paymentTerms, orderTotal, soNumber);
+      if (warning && !confirm(warning)) {
+        return;
+      }
+    }
+
     const payload = {
       soNumber,
       customerCode: customer.code,
@@ -674,6 +683,40 @@ export class SalesOrderComponent implements OnInit {
     }
 
     this.closeModal();
+  }
+
+  /**
+   * Message to show when confirming an order would take the customer over
+   * their credit limit, or null when it would not. Only orders on credit
+   * terms (Net …) are checked; cash and advance-payment orders extend no credit.
+   */
+  private creditLimitWarning(customerCode: string, paymentTerms: string, orderTotal: number, soNumber: string): string | null {
+    const limit = this.customerStore.findByCode(customerCode)?.creditLimit;
+    if (!limit || limit <= 0 || !paymentTerms.startsWith('Net')) return null;
+
+    // Unpaid balance of the customer's other counted orders on credit terms
+    // (cheques still clearing count as unpaid; cash / advance orders use no credit).
+    const outstanding = this.round2(
+      this.salesOrders()
+        .filter(so =>
+          so.customerCode === customerCode &&
+          so.soNumber.toUpperCase() !== soNumber &&
+          so.paymentTerms.startsWith('Net') &&
+          (so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered'))
+        .reduce((sum, so) =>
+          sum + Math.max(0, this.orderStore.orderNetTotal(so) - this.orderStore.orderSettledPaid(so.soNumber)), 0)
+    );
+
+    const total = this.round2(outstanding + orderTotal);
+    if (total <= limit) return null;
+
+    const fmt = (v: number) => 'Rs. ' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `This order takes the customer over their credit limit.\n\n` +
+      `Credit limit: ${fmt(limit)}\n` +
+      `Already owed on credit: ${fmt(outstanding)}\n` +
+      `This order: ${fmt(orderTotal)}\n` +
+      `Over the limit by: ${fmt(this.round2(total - limit))}\n\n` +
+      `Confirm the order anyway?`;
   }
 
   deleteSalesOrder(so: SalesOrder): void {

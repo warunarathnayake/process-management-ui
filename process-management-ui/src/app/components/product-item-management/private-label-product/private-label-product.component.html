@@ -251,8 +251,9 @@
           <label class="form-label form-label-sm">Customer</label>
           <div class="input-group input-group-sm">
             <span class="input-group-text"><i class="bi bi-people"></i></span>
-            <select class="form-select form-select-sm" [(ngModel)]="formData.customerId">
-              <option *ngFor="let c of customersList" [ngValue]="c.id">{{ c.name }} ({{ c.code }})</option>
+            <select class="form-select form-select-sm" [class.is-placeholder]="!formData.customerId" [(ngModel)]="formData.customerId">
+              <option [ngValue]="0" disabled>Select customer…</option>
+              <option *ngFor="let c of selectableCustomers" [ngValue]="c.id">{{ c.name }} ({{ c.code }})</option>
             </select>
           </div>
         </div>
