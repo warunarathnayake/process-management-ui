@@ -56,16 +56,15 @@
             <th scope="col" style="width: 50px;">#</th>
             <th scope="col">Dispatch</th>
             <th scope="col">Customer</th>
-            <th scope="col">Dispatch Date</th>
+            <th scope="col">Last Update</th>
             <th scope="col">Courier</th>
-            <th scope="col">Delivered</th>
             <th scope="col">Status</th>
             <th scope="col" class="text-center">Actions</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngIf="filteredDispatches().length === 0">
-            <td colspan="8" class="text-center py-5 text-muted">
+            <td colspan="7" class="text-center py-5 text-muted">
               <i class="bi bi-inbox fs-2 d-block mb-2"></i>No dispatches found matching your criteria.
             </td>
           </tr>
@@ -92,8 +91,13 @@
               </div>
             </td>
 
-            <!-- Dispatch Date -->
-            <td class="text-nowrap">{{ d.dispatchDate | date:'dd MMM yyyy' }}</td>
+            <!-- Last Update: date of the latest step -->
+            <td>
+              <div class="d-flex flex-column name-wrap" *ngIf="lastUpdate(d) as lu">
+                <span class="text-black text-nowrap">{{ lu.date | date:'dd MMM yyyy' }}</span>
+                <span class="code-text text-muted ellipsis-name" [title]="lu.label">{{ lu.label }}</span>
+              </div>
+            </td>
 
             <!-- Courier & Tracking -->
             <td>
@@ -101,12 +105,6 @@
                 <span class="text-black text-nowrap">{{ d.courier }}</span>
                 <span class="code-text text-muted text-nowrap">{{ d.trackingNumber || 'No tracking no.' }}</span>
               </div>
-            </td>
-
-            <!-- Delivered -->
-            <td class="text-nowrap">
-              <span *ngIf="d.deliveredDate; else notDelivered">{{ d.deliveredDate | date:'dd MMM yyyy' }}</span>
-              <ng-template #notDelivered><span class="text-muted">—</span></ng-template>
             </td>
 
             <!-- Status -->
@@ -335,7 +333,7 @@
           <ng-template #returnedStep>
             <div class="step failed">
               <i class="bi bi-arrow-return-left"></i>
-              <div><span class="step-label">Returned</span><span class="step-date">Order can be dispatched again</span></div>
+              <div><span class="step-label">Returned</span><span class="step-date">{{ v.returnedDate ? (v.returnedDate | date:'dd MMM yyyy') : 'Order can be dispatched again' }}</span></div>
             </div>
           </ng-template>
         </div>
@@ -426,8 +424,8 @@
           </div>
         </div>
 
-        <div *ngIf="statusStep !== 'Returned'" class="mb-3">
-          <label class="form-label form-label-sm">{{ statusStep === 'Delivered' ? 'Delivered On' : 'Left Warehouse On' }}</label>
+        <div class="mb-3">
+          <label class="form-label form-label-sm">{{ statusStep === 'Delivered' ? 'Delivered On' : statusStep === 'Returned' ? 'Returned On' : 'Left Warehouse On' }}</label>
           <div class="input-group input-group-sm">
             <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
             <input type="date" class="form-control form-control-sm" [(ngModel)]="statusDate" />
