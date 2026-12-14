@@ -1,0 +1,467 @@
+<div class="dispatch-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-truck me-2 text-black-50"></i>Dispatches
+      </h4>
+      <p class="page-subtitle mb-0">Pack, ship and track deliveries of confirmed sales orders</p>
+    </div>
+    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+      <i class="bi bi-box-seam me-1"></i> New Dispatch
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        placeholder="Search by dispatch no., order no., customer, tracking no., or address…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button *ngIf="searchQuery()" type="button" class="btn btn-link btn-sm search-clear-btn" (click)="onSearch('')" title="Clear search">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <div class="category-filter">
+      <select class="form-select form-select-sm" [ngModel]="courierFilter()" (ngModelChange)="setCourierFilter($event)">
+        <option value="All">All Couriers</option>
+        <option *ngFor="let c of couriers" [value]="c">{{ c }}</option>
+      </select>
+    </div>
+
+    <div class="btn-group status-filter" role="group">
+      <button
+        *ngFor="let s of statusFilters"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === s"
+        (click)="setStatusFilter(s)"
+      >{{ s }}</button>
+    </div>
+  </div>
+
+  <!-- Dispatches Table -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+      <table class="table table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 50px;">#</th>
+            <th scope="col">Dispatch</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Dispatch Date</th>
+            <th scope="col">Courier</th>
+            <th scope="col">Delivered</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="filteredDispatches().length === 0">
+            <td colspan="8" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No dispatches found matching your criteria.
+            </td>
+          </tr>
+
+          <tr *ngFor="let d of paginatedDispatches(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <!-- Dispatch & Order -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="avatar"><i class="bi bi-truck"></i></div>
+                <div class="d-flex flex-column">
+                  <span class="fw-medium text-black">{{ d.dispatchNumber }}</span>
+                  <span class="code-text text-muted">{{ d.soNumber }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Customer -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="fw-medium text-black ellipsis-name" [title]="d.customerName">{{ d.customerName }}</span>
+                <span class="code-text text-muted">{{ d.customerCode }}</span>
+              </div>
+            </td>
+
+            <!-- Dispatch Date -->
+            <td class="text-nowrap">{{ d.dispatchDate | date:'dd MMM yyyy' }}</td>
+
+            <!-- Courier & Tracking -->
+            <td>
+              <div class="d-flex flex-column">
+                <span class="text-black text-nowrap">{{ d.courier }}</span>
+                <span class="code-text text-muted text-nowrap">{{ d.trackingNumber || 'No tracking no.' }}</span>
+              </div>
+            </td>
+
+            <!-- Delivered -->
+            <td class="text-nowrap">
+              <span *ngIf="d.deliveredDate; else notDelivered">{{ d.deliveredDate | date:'dd MMM yyyy' }}</span>
+              <ng-template #notDelivered><span class="text-muted">—</span></ng-template>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span class="dsp-badge" [ngClass]="statusClass(d.status)">
+                <i class="bi" [ngClass]="statusIcon(d.status)"></i> {{ d.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center text-nowrap">
+              <button class="btn btn-sm btn-link p-1 text-secondary" aria-label="View Dispatch" (click)="openView(d)">
+                <i class="bi bi-eye fs-5"></i>
+              </button>
+              <button class="btn btn-sm btn-link p-1 text-secondary" aria-label="Update Status"
+                      [disabled]="!canUpdateStatus(d)" (click)="openStatusModal(d)">
+                <i class="bi bi-house-check fs-5"></i>
+              </button>
+              <button class="btn btn-sm btn-link p-1 text-secondary" aria-label="Edit Dispatch"
+                      [disabled]="!canEdit(d)" (click)="openEditModal(d)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button class="btn btn-sm btn-link p-1 text-danger" aria-label="Delete Dispatch"
+                      [disabled]="!canDelete(d)" (click)="deleteDispatch(d)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between gap-3">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredDispatches().length }} dispatches
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item"><i class="bi bi-eye text-secondary"></i> View Dispatch</span>
+        <span class="legend-item"><i class="bi bi-house-check text-secondary"></i> Update Status</span>
+        <span class="legend-item"><i class="bi bi-pencil-square text-secondary"></i> Edit Dispatch</span>
+        <span class="legend-item"><i class="bi bi-trash3 text-danger"></i> Delete Dispatch</span>
+      </div>
+
+      <nav aria-label="Dispatches pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button type="button" class="page-link" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 1" aria-label="Previous">Previous</button>
+          </li>
+          <li *ngFor="let p of pageNumbers()" class="page-item" [class.active]="currentPage() === p" [class.disabled]="p === null">
+            <button *ngIf="p !== null; else pageGap" type="button" class="page-link" (click)="goToPage(p)"
+                    [attr.aria-current]="currentPage() === p ? 'page' : null">{{ p }}</button>
+            <ng-template #pageGap><span class="page-link page-gap" aria-hidden="true">…</span></ng-template>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button type="button" class="page-link" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() === totalPages()" aria-label="Next">Next</button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══ New / Edit Dispatch Modal ═══ -->
+<ng-container *ngIf="showFormModal()">
+<div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" (click)="closeFormModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0">
+            <i class="bi bi-box-seam me-2 text-black-50"></i>{{ editing() ? 'Edit Dispatch' : 'New Dispatch' }}
+          </h5>
+          <button type="button" class="modal-close-btn" (click)="closeFormModal()" aria-label="Close"><i class="bi bi-x-circle"></i></button>
+        </div>
+        <p class="modal-subtitle mb-0">
+          {{ editing() ? 'Update packing and courier details before the goods leave the warehouse.' : 'Pack a confirmed sales order for delivery. Its status starts as Packed.' }}
+        </p>
+      </div>
+
+      <div class="modal-body px-4 py-3">
+        <div class="row g-3">
+          <!-- Dispatch No. -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Dispatch No.</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-hash"></i></span>
+              <input type="text" class="form-control form-control-sm" [value]="formNumber" readonly />
+            </div>
+          </div>
+
+          <!-- Sales Order -->
+          <div class="col-md-8">
+            <label class="form-label form-label-sm">Sales Order</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-receipt"></i></span>
+              <select *ngIf="!editing(); else lockedOrder"
+                      class="form-select form-select-sm"
+                      [class.is-placeholder]="!formData.soNumber"
+                      [(ngModel)]="formData.soNumber"
+                      (ngModelChange)="onOrderChange($event)">
+                <option value="" disabled>{{ dispatchableOrders().length ? 'Select a confirmed order…' : 'No confirmed orders waiting for dispatch' }}</option>
+                <option *ngFor="let so of dispatchableOrders()" [value]="so.soNumber">
+                  {{ so.soNumber }} · {{ so.customerName }} · due {{ so.deliveryDate | date:'dd MMM' }}
+                </option>
+              </select>
+              <ng-template #lockedOrder>
+                <input type="text" class="form-control form-control-sm" [value]="formData.soNumber + ' · ' + (formOrder?.customerName ?? '')" readonly />
+              </ng-template>
+            </div>
+          </div>
+
+          <!-- Order summary -->
+          <div class="col-12">
+            <div class="order-strip" [class.order-strip-empty]="!formOrder">
+              <ng-container *ngIf="formOrder as so; else noOrder">
+                <span><i class="bi bi-people"></i> {{ so.customerName }} ({{ so.customerCode }})</span>
+                <span><i class="bi bi-calendar-event"></i> Delivery due {{ so.deliveryDate | date:'dd MMM yyyy' }}</span>
+                <span><i class="bi bi-box"></i> {{ so.items.length }} {{ so.items.length === 1 ? 'product' : 'products' }} · {{ totalUnits(so) }} units</span>
+              </ng-container>
+              <ng-template #noOrder><span><i class="bi bi-info-circle"></i> Choose an order to see its customer and items.</span></ng-template>
+            </div>
+          </div>
+
+          <!-- Delivery Address -->
+          <div class="col-12">
+            <label class="form-label form-label-sm">Delivery Address</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+              <input type="text" class="form-control form-control-sm" placeholder="Filled from the customer; change it for another site" [(ngModel)]="formData.deliveryAddress" />
+            </div>
+          </div>
+
+          <!-- Dispatch Date -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Dispatch Date</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="formData.dispatchDate" />
+            </div>
+          </div>
+
+          <!-- Courier -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Courier</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-truck"></i></span>
+              <select class="form-select form-select-sm" [(ngModel)]="formData.courier">
+                <option *ngFor="let c of couriers" [value]="c">{{ c }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Tracking / Vehicle No. -->
+          <div class="col-md-4">
+            <label class="form-label form-label-sm">Tracking / Vehicle No. <span class="text-muted fw-normal">· optional</span></label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+              <input type="text" class="form-control form-control-sm" placeholder="e.g. IEC-88213451" [(ngModel)]="formData.trackingNumber" />
+            </div>
+          </div>
+
+          <!-- Notes -->
+          <div class="col-12">
+            <label class="form-label form-label-sm">Notes <span class="text-muted fw-normal">· optional</span></label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
+              <input type="text" class="form-control form-control-sm" placeholder="Handling instructions, e.g. fragile glass bottles" [(ngModel)]="formData.notes" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveDispatch()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" (click)="closeFormModal()"></div>
+</ng-container>
+
+<!-- ═══ View Dispatch Modal ═══ -->
+<ng-container *ngIf="viewing() as v">
+<div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" (click)="closeView()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <h5 class="modal-title fs-5 fw-bold mb-0 d-flex align-items-center gap-2">
+            <i class="bi bi-truck text-black-50"></i>{{ v.dispatchNumber }}
+            <span class="dsp-badge" [ngClass]="statusClass(v.status)"><i class="bi" [ngClass]="statusIcon(v.status)"></i> {{ v.status }}</span>
+          </h5>
+          <button type="button" class="modal-close-btn" (click)="closeView()" aria-label="Close"><i class="bi bi-x-circle"></i></button>
+        </div>
+        <p class="modal-subtitle mb-0">{{ v.soNumber }} · {{ v.customerName }} ({{ v.customerCode }})</p>
+      </div>
+
+      <div class="modal-body px-4 py-3">
+        <!-- Progress -->
+        <div class="timeline mb-3">
+          <div class="step done">
+            <i class="bi bi-box-seam"></i>
+            <div><span class="step-label">Packed</span><span class="step-date">{{ v.dispatchDate | date:'dd MMM yyyy' }}</span></div>
+          </div>
+          <div class="step-line" [class.done]="!!v.inTransitDate"></div>
+          <div class="step" [class.done]="!!v.inTransitDate">
+            <i class="bi bi-truck"></i>
+            <div><span class="step-label">In Transit</span><span class="step-date">{{ v.inTransitDate ? (v.inTransitDate | date:'dd MMM yyyy') : 'Pending' }}</span></div>
+          </div>
+          <div class="step-line" [class.done]="v.status === 'Delivered'" [class.failed]="v.status === 'Returned'"></div>
+          <div class="step" *ngIf="v.status !== 'Returned'; else returnedStep" [class.done]="v.status === 'Delivered'">
+            <i class="bi bi-check-circle"></i>
+            <div><span class="step-label">Delivered</span><span class="step-date">{{ v.deliveredDate ? (v.deliveredDate | date:'dd MMM yyyy') : 'Pending' }}</span></div>
+          </div>
+          <ng-template #returnedStep>
+            <div class="step failed">
+              <i class="bi bi-arrow-return-left"></i>
+              <div><span class="step-label">Returned</span><span class="step-date">Order can be dispatched again</span></div>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- Details -->
+        <div class="detail-grid mb-3">
+          <div><span class="detail-label">Courier</span><span class="detail-value">{{ v.courier }}</span></div>
+          <div><span class="detail-label">Tracking / Vehicle No.</span><span class="detail-value">{{ v.trackingNumber || '—' }}</span></div>
+          <div><span class="detail-label">{{ v.status === 'Returned' ? 'Return Reason' : 'Received By' }}</span>
+               <span class="detail-value">{{ (v.status === 'Returned' ? v.returnReason : v.receivedBy) || '—' }}</span></div>
+          <div class="span-2"><span class="detail-label">Delivery Address</span><span class="detail-value" [title]="v.deliveryAddress">{{ v.deliveryAddress }}</span></div>
+          <div><span class="detail-label">Notes</span><span class="detail-value" [title]="v.notes || ''">{{ v.notes || '—' }}</span></div>
+        </div>
+
+        <!-- Items -->
+        <div class="items-card">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th>Product</th><th>Packaging</th><th class="text-end">Quantity</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of pagedViewItems()">
+                <td><span class="text-black">{{ item.productName }}</span> <span class="sku">{{ item.productSku }}</span></td>
+                <td>{{ item.pack }}</td>
+                <td class="text-end fw-medium text-black">{{ item.quantity }} units</td>
+              </tr>
+              <tr *ngFor="let f of viewItemFillers()" class="filler-row" aria-hidden="true"><td colspan="3">&nbsp;</td></tr>
+            </tbody>
+          </table>
+          <div class="items-footer d-flex align-items-center justify-content-between gap-3">
+            <span>{{ viewItemsCount() }} {{ viewItemsCount() === 1 ? 'product' : 'products' }} · {{ viewItemsTotalUnits() }} units</span>
+            <nav aria-label="Items pagination" *ngIf="viewItemsTotalPages() > 1">
+              <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+                <li class="page-item" [class.disabled]="viewItemsPage() === 1">
+                  <button type="button" class="page-link" (click)="goToViewItemsPage(viewItemsPage() - 1)" [disabled]="viewItemsPage() === 1" aria-label="Previous"><i class="bi bi-chevron-left"></i></button>
+                </li>
+                <li class="page-item disabled"><span class="page-link">{{ viewItemsPage() }} / {{ viewItemsTotalPages() }}</span></li>
+                <li class="page-item" [class.disabled]="viewItemsPage() === viewItemsTotalPages()">
+                  <button type="button" class="page-link" (click)="goToViewItemsPage(viewItemsPage() + 1)" [disabled]="viewItemsPage() === viewItemsTotalPages()" aria-label="Next"><i class="bi bi-chevron-right"></i></button>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer border-0 px-4 pb-4 pt-0 gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="closeView()">
+          <i class="bi bi-x-circle"></i> Close
+        </button>
+        <button *ngIf="canUpdateStatus(v)" type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide" (click)="openStatusModal(v)">
+          <i class="bi bi-house-check"></i> Update Status
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" (click)="closeView()"></div>
+</ng-container>
+
+<!-- ═══ Update Status Modal (can open above the details view) ═══ -->
+<ng-container *ngIf="statusTarget() as t">
+<div class="modal fade show d-block modal-stacked" data-bs-theme="light" tabindex="-1" (click)="closeStatusModal()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <h5 class="modal-title fs-5 fw-bold mb-0"><i class="bi bi-house-check me-2 text-black-50"></i>Update Status</h5>
+          <button type="button" class="modal-close-btn" (click)="closeStatusModal()" aria-label="Close"><i class="bi bi-x-circle"></i></button>
+        </div>
+        <p class="modal-subtitle mb-0">{{ t.dispatchNumber }} · {{ t.soNumber }} · currently {{ t.status }}</p>
+      </div>
+
+      <div class="modal-body px-4 py-3">
+        <label class="form-label form-label-sm">New Status</label>
+        <div class="mb-3">
+          <div class="btn-group btn-group-sm step-switch" role="group" aria-label="New status">
+            <button
+              *ngFor="let s of stepsFor(t)"
+              type="button"
+              class="btn btn-outline-dark btn-sm"
+              [class.active]="statusStep === s"
+              [attr.aria-pressed]="statusStep === s"
+              (click)="statusStep = s">
+              <i class="bi me-1" [ngClass]="stepIcon(s)"></i>{{ s }}
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="statusStep !== 'Returned'" class="mb-3">
+          <label class="form-label form-label-sm">{{ statusStep === 'Delivered' ? 'Delivered On' : 'Left Warehouse On' }}</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="statusDate" />
+          </div>
+        </div>
+
+        <div *ngIf="statusStep === 'Delivered'">
+          <label class="form-label form-label-sm">Received By</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="bi bi-person-check"></i></span>
+            <input type="text" class="form-control form-control-sm" placeholder="Name of the person who signed for the goods" [(ngModel)]="receivedBy" />
+          </div>
+        </div>
+
+        <div *ngIf="statusStep === 'Returned'">
+          <label class="form-label form-label-sm">Reason</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
+            <input type="text" class="form-control form-control-sm" placeholder="e.g. Customer closed, wrong address" [(ngModel)]="returnReason" />
+          </div>
+          <p class="modal-field-desc mt-1 mb-0">The order goes back to Confirmed so it can be dispatched again.</p>
+        </div>
+      </div>
+
+      <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="closeStatusModal()">
+          <i class="bi bi-x-circle"></i> Cancel
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="saveStatus()">
+          <i class="bi bi-check-circle"></i> Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show modal-stacked" (click)="closeStatusModal()"></div>
+</ng-container>
