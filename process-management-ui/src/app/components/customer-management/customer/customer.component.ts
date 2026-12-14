@@ -6,12 +6,13 @@ import { pageWindow } from '../../../shared/utils/pagination';
 import { SalesOrderStoreService } from '../../sales-order-management/sales-order-store.service';
 import { CUSTOMER_TYPES, Customer, CustomerStoreService } from '../customer-store.service';
 import { CustomerFormModalComponent, CustomerSavedEvent } from '../customer-form-modal/customer-form-modal.component';
+import { CustomerHistoryModalComponent } from '../customer-history-modal/customer-history-modal.component';
 import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-customer',
   standalone: true,
-  imports: [CommonModule, FormsModule, AutoPageSizeDirective, CustomerFormModalComponent],
+  imports: [CommonModule, FormsModule, AutoPageSizeDirective, CustomerFormModalComponent, CustomerHistoryModalComponent],
   templateUrl: './customer.component.html',
   styleUrls: ['./customer.component.scss']
 })
@@ -31,6 +32,7 @@ export class CustomerComponent {
   statusFilter     = signal('All');
   showModal        = signal(false);
   selectedCustomer = signal<Customer | null>(null);
+  historyCustomer  = signal<Customer | null>(null);
 
   // ── Pagination State ──────────────────────────────────────────────────────
   currentPage = signal(1);
@@ -116,6 +118,11 @@ export class CustomerComponent {
   setStatusFilter(status: string): void {
     this.statusFilter.set(status);
     this.currentPage.set(1);
+  }
+
+  // ── Purchase History ──────────────────────────────────────────────────────
+  openHistory(c: Customer): void {
+    this.historyCustomer.set(c);
   }
 
   // ── CRUD Actions ──────────────────────────────────────────────────────────

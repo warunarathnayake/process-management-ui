@@ -482,16 +482,28 @@ export class SalesOrderComponent implements OnInit {
 
   // ── Create / Edit Sales Order Modal Actions ───────────────────────────────
   ngOnInit(): void {
-    // Customer Directory → "Place Order" links here with ?customer=CUS-xxx
+    // Customer Directory links here:
+    //   ?customer=CUS-xxx  → "Place Order": start a new order for the customer
+    //   ?view=SO-xxxx      → purchase history: show that order's details
     this.route.queryParamMap.subscribe(params => {
       const code = params.get('customer')?.trim().toUpperCase();
-      if (!code) return;
+      const viewSo = params.get('view')?.trim().toUpperCase();
+      if (!code && !viewSo) return;
 
-      const cus = this.customersCatalog.find(c => c.code === code);
-      if (cus?.status === 'Active') {
-        this.openAddModal(code);
-      } else if (cus) {
-        alert(`${cus.name} is inactive and cannot place new orders.`);
+      if (viewSo) {
+        const so = this.salesOrders().find(o => o.soNumber.toUpperCase() === viewSo);
+        if (so) {
+          this.searchQuery.set(so.soNumber);
+          this.currentPage.set(1);
+          this.openViewModal(so);
+        }
+      } else if (code) {
+        const cus = this.customersCatalog.find(c => c.code === code);
+        if (cus?.status === 'Active') {
+          this.openAddModal(code);
+        } else if (cus) {
+          alert(`${cus.name} is inactive and cannot place new orders.`);
+        }
       }
 
       // Clear the parameter so a refresh doesn't open the form again
