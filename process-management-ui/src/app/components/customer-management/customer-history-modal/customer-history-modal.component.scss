@@ -1,0 +1,227 @@
+@import 'variables';
+@import 'mixins';
+
+// ── Dialog ───────────────────────────────────────────────────────────────────
+.history-dialog {
+  max-width: min(1040px, calc(100vw - 2rem));
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.modal-content {
+  border-radius: 12px;
+  background-color: $bg-surface;
+
+  .modal-title {
+    color: $dark-primary;
+  }
+
+  .modal-subtitle {
+    font-size: 0.8125rem;
+    color: $dark-muted;
+  }
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #000000;
+  color: #ffffff;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.inactive-tag {
+  margin-left: 0.35rem;
+  padding: 0.1em 0.55em;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+// ── Summary Tiles ────────────────────────────────────────────────────────────
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.summary-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid $border-light;
+  border-radius: 10px;
+  background: $bg-surface-subtle;
+  min-width: 0;
+
+  .tile-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $dark-muted;
+  }
+
+  .tile-value {
+    font-size: 1rem;
+    font-weight: 700;
+    color: $dark-primary;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tile-note {
+    font-size: 0.68rem;
+    color: #b45309;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &.tile-alert .tile-value {
+    color: #dc2626;
+  }
+}
+
+// ── Order History Table ──────────────────────────────────────────────────────
+$row-height: 52px;
+
+.history-card {
+  border: 1px solid $border-light;
+  border-radius: 10px;
+  overflow: hidden;
+
+  .table {
+    --bs-table-bg: #ffffff;
+    font-size: 0.84rem;
+  }
+
+  thead th {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: $dark-muted;
+    white-space: nowrap;
+    background: $bg-surface-subtle;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 1rem;
+  }
+
+  tbody td {
+    color: #000;
+    white-space: nowrap;
+    height: $row-height;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+
+  .sub-text {
+    font-size: 0.72rem;
+    color: $dark-muted;
+  }
+
+  // Drafts and cancelled orders are listed but greyed out (not in totals)
+  tr.row-excluded td > * {
+    opacity: 0.6;
+  }
+
+  tr.filler-row td,
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  // Empty state takes the height of a full page, so the modal size never changes
+  tr.empty-row td {
+    height: calc(#{$row-height} * 5);
+  }
+
+  .table-footer {
+    padding: 0.55rem 1rem;
+    font-size: 0.76rem;
+    color: $text-placeholder;
+    background: $bg-surface-subtle;
+    border-top: 1px solid $border-light;
+
+    .legend-note {
+      color: $dark-muted;
+      font-weight: 400;
+    }
+
+    .pagination .page-item.disabled .page-link {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+  }
+}
+
+// ── Status & Payment Badges (same colours as Sales Orders) ───────────────────
+.so-status-badge,
+.so-pay-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.26em 0.7em;
+  border-radius: 20px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.so-status-badge {
+  &.so-status-draft      { background: #e2e8f0; color: #334155; }
+  &.so-status-confirmed  { background: #dbeafe; color: #1d4ed8; }
+  &.so-status-dispatched { background: #fef3c7; color: #b45309; }
+  &.so-status-delivered  { background: #dcfce7; color: #15803d; }
+  &.so-status-cancelled  { background: #fee2e2; color: #dc2626; }
+}
+
+.so-pay-badge {
+  &.so-pay-paid     { background: #dcfce7; color: #15803d; }
+  &.so-pay-clearing { background: #fef3c7; color: #b45309; }
+  &.so-pay-partial  { background: #e0f2fe; color: #0369a1; }
+  &.so-pay-unpaid   { background: #f1f5f9; color: #475569; }
+}
+
+// ── Footer Buttons ───────────────────────────────────────────────────────────
+.modal-btn {
+  width: 105px;
+  min-width: 105px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background-color: transparent;
+  border-color: $dark-primary;
+  color: $dark-primary;
+  font-weight: 500;
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+  &:hover {
+    background-color: $dark-primary;
+    border-color: $dark-primary;
+    color: #ffffff;
+  }
+
+  &.modal-btn-wide {
+    width: auto;
+    padding-inline: 0.9rem;
+  }
+}

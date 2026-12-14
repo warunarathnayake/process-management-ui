@@ -1,0 +1,154 @@
+<div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" (click)="close()" aria-modal="true" role="dialog">
+  <div class="modal-dialog modal-dialog-centered modal-xl history-dialog" (click)="$event.stopPropagation()">
+    <div class="modal-content shadow border-0">
+
+      <!-- Header: who the customer is -->
+      <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="avatar">
+              <i class="bi" [class.bi-person]="customer.customerType === 'Individual'" [class.bi-shop]="customer.customerType !== 'Individual'"></i>
+            </div>
+            <div class="min-w-0">
+              <h5 class="modal-title fs-5 fw-bold mb-0 text-truncate">{{ customer.name }}</h5>
+              <p class="modal-subtitle mb-0 text-truncate">
+                {{ customer.code }} · {{ customer.customerType }} · {{ customer.contactPerson }} · {{ customer.phone }}
+                <span *ngIf="customer.status === 'Inactive'" class="inactive-tag">Inactive</span>
+              </p>
+            </div>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="close()" aria-label="Close">
+            <i class="bi bi-x-circle"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body px-4 pt-3 pb-2">
+
+        <!-- Summary -->
+        <div class="summary-grid mb-3">
+          <div class="summary-tile">
+            <span class="tile-label">Orders</span>
+            <span class="tile-value">{{ summary().orders }}</span>
+          </div>
+          <div class="summary-tile">
+            <span class="tile-label">Total Spent</span>
+            <span class="tile-value">Rs. {{ summary().spent | number:'1.2-2' }}</span>
+          </div>
+          <div class="summary-tile" [class.tile-alert]="summary().outstanding > 0">
+            <span class="tile-label">Outstanding</span>
+            <span class="tile-value">Rs. {{ summary().outstanding | number:'1.2-2' }}</span>
+            <span class="tile-note" *ngIf="summary().clearing > 0">Rs. {{ summary().clearing | number:'1.2-2' }} pending clearing</span>
+          </div>
+          <div class="summary-tile">
+            <span class="tile-label">Last Order</span>
+            <span class="tile-value">{{ summary().lastOrder ? (summary().lastOrder | date:'dd MMM yyyy') : '—' }}</span>
+          </div>
+          <div class="summary-tile">
+            <span class="tile-label">Joined</span>
+            <span class="tile-value">{{ summary().joined ? (summary().joined | date:'dd MMM yyyy') : '—' }}</span>
+          </div>
+        </div>
+
+        <!-- Order history -->
+        <div class="history-card">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th scope="col">Order</th>
+                <th scope="col">Order Date</th>
+                <th scope="col">Delivery</th>
+                <th scope="col" class="text-end">Net Total (Rs.)</th>
+                <th scope="col">Payment</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="rows().length === 0" class="empty-row">
+                <td colspan="7" class="text-center text-muted">
+                  <i class="bi bi-bag fs-3 d-block mb-2"></i>No orders yet.
+                </td>
+              </tr>
+
+              <tr *ngFor="let r of pagedRows()" [class.row-excluded]="!r.counted">
+                <td>
+                  <div class="d-flex flex-column">
+                    <span class="fw-medium text-black">{{ r.so.soNumber }}</span>
+                    <span class="sub-text">{{ r.so.items.length }} {{ r.so.items.length === 1 ? 'item' : 'items' }} · {{ r.so.paymentTerms }}</span>
+                  </div>
+                </td>
+                <td class="text-nowrap">{{ r.so.orderDate | date:'dd MMM yyyy' }}</td>
+                <td class="text-nowrap">{{ r.so.deliveryDate ? (r.so.deliveryDate | date:'dd MMM yyyy') : '—' }}</td>
+                <td class="text-end fw-medium text-black">{{ r.netTotal | number:'1.2-2' }}</td>
+                <td>
+                  <span *ngIf="r.counted; else notBilled" class="so-pay-badge" [ngClass]="paymentClass(r.payment)">
+                    <i class="bi" [ngClass]="paymentIcon(r.payment)"></i> {{ r.payment }}
+                  </span>
+                  <ng-template #notBilled><span class="text-muted">—</span></ng-template>
+                </td>
+                <td>
+                  <span class="so-status-badge" [ngClass]="statusClass(r.so.status)">
+                    <i class="bi" [ngClass]="statusIcon(r.so.status)"></i> {{ r.so.status }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <button type="button" class="btn btn-sm btn-link p-1 text-secondary" aria-label="View Order" (click)="openOrder(r.so)">
+                    <i class="bi bi-eye fs-5"></i>
+                  </button>
+                </td>
+              </tr>
+
+              <tr *ngFor="let f of fillerRows()" class="filler-row" aria-hidden="true"><td colspan="7">&nbsp;</td></tr>
+            </tbody>
+          </table>
+
+          <div class="table-footer d-flex align-items-center justify-content-between gap-3">
+            <span class="text-black-50 small">
+              Showing {{ showingFrom() }} to {{ showingTo() }} of {{ rows().length }} orders
+            </span>
+
+            <div class="action-legend">
+              <span class="legend-item">
+                <i class="bi bi-eye text-secondary"></i> View Order
+              </span>
+              <span class="legend-item legend-note">
+                <i class="bi bi-info-circle"></i> Drafts &amp; cancelled orders are not counted
+              </span>
+            </div>
+
+            <nav aria-label="Order history pagination" *ngIf="totalPages() > 1">
+              <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+                <li class="page-item" [class.disabled]="currentPage() === 1">
+                  <button type="button" class="page-link" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 1" aria-label="Previous">Previous</button>
+                </li>
+                <li *ngFor="let p of pageNumbers()" class="page-item" [class.active]="currentPage() === p" [class.disabled]="p === null">
+                  <button *ngIf="p !== null; else pageGap" type="button" class="page-link" (click)="goToPage(p)"
+                          [attr.aria-current]="currentPage() === p ? 'page' : null">{{ p }}</button>
+                  <ng-template #pageGap><span class="page-link page-gap" aria-hidden="true">…</span></ng-template>
+                </li>
+                <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+                  <button type="button" class="page-link" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() === totalPages()" aria-label="Next">Next</button>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="close()">
+          <i class="bi bi-x-circle"></i> Close
+        </button>
+        <button type="button" class="btn btn-outline-dark btn-sm modal-btn modal-btn-wide"
+                [disabled]="customer.status !== 'Active'"
+                (click)="placeOrder.emit(customer.code)">
+          <i class="bi bi-cart-plus"></i> Place Order
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop fade show" (click)="close()"></div>

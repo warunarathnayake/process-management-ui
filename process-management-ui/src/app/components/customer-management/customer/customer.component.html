@@ -68,7 +68,6 @@
           <tr>
             <th scope="col" style="width: 50px;">#</th>
             <th scope="col">Customer</th>
-            <th scope="col">Type</th>
             <th scope="col">Contact Person</th>
             <th scope="col">Phone</th>
             <th scope="col" title="Date of the customer's first confirmed order">Joined</th>
@@ -79,7 +78,7 @@
         <tbody>
           <!-- Empty State -->
           <tr *ngIf="filteredCustomers().length === 0">
-            <td colspan="8" class="text-center py-5 text-muted">
+            <td colspan="7" class="text-center py-5 text-muted">
               <i class="bi bi-inbox fs-2 d-block mb-2"></i>No customers found matching your criteria.
             </td>
           </tr>
@@ -96,14 +95,9 @@
                 </div>
                 <div class="d-flex flex-column name-wrap">
                   <span class="fw-medium text-black ellipsis-name" [title]="c.name">{{ c.name }}</span>
-                  <span class="code-text text-muted">{{ c.code }}</span>
+                  <span class="code-text text-muted">{{ c.code }} · {{ c.customerType }}</span>
                 </div>
               </div>
-            </td>
-
-            <!-- Type -->
-            <td>
-              <span class="category-chip" [title]="c.customerType">{{ c.customerType }}</span>
             </td>
 
             <!-- Contact Person & Email -->
@@ -145,10 +139,16 @@
             <td class="text-center text-nowrap">
               <button
                 class="btn btn-sm btn-link p-1 text-secondary"
+                aria-label="View History"
+                (click)="openHistory(c)">
+                <i class="bi bi-clock-history fs-5"></i>
+              </button>
+              <button
+                class="btn btn-sm btn-link p-1 text-secondary"
                 aria-label="Place Order"
                 [disabled]="c.status !== 'Active'"
                 (click)="placeOrder(c.code)">
-                <i class="bi bi-cart-plus fs-5"></i>
+                <i class="bi bi-cart4 fs-5"></i>
               </button>
               <button
                 class="btn btn-sm btn-link p-1 text-secondary"
@@ -177,7 +177,10 @@
       <div class="action-legend" aria-label="Table actions legend">
         <span class="legend-label">Actions:</span>
         <span class="legend-item">
-          <i class="bi bi-cart-plus text-secondary"></i> Place Order
+          <i class="bi bi-clock-history text-secondary"></i> View History
+        </span>
+        <span class="legend-item">
+          <i class="bi bi-cart4 text-secondary"></i> Place Order
         </span>
         <span class="legend-item">
           <i class="bi bi-pencil-square text-secondary"></i> Edit Customer
@@ -233,3 +236,11 @@
   (saved)="onCustomerSaved($event)"
   (closed)="closeModal()">
 </app-customer-form-modal>
+
+<!-- Purchase History -->
+<app-customer-history-modal
+  *ngIf="historyCustomer() as hc"
+  [customer]="hc"
+  (placeOrder)="placeOrder($event)"
+  (closed)="historyCustomer.set(null)">
+</app-customer-history-modal>
