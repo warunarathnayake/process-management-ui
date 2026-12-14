@@ -91,17 +91,13 @@ export class DispatchComponent {
     return so ? so.items.reduce((sum, i) => sum + i.quantity, 0) : 0;
   }
 
-  /** The date of the dispatch's latest step, with what happened on it. */
-  lastUpdate(d: Dispatch): { date: string; label: string } {
+  /** Date the dispatch reached its current status (shown under the status badge). */
+  stepDate(d: Dispatch): string {
     switch (d.status) {
-      case 'In Transit':
-        return { date: d.inTransitDate ?? d.dispatchDate, label: 'Dispatched' };
-      case 'Delivered':
-        return { date: d.deliveredDate ?? d.dispatchDate, label: d.receivedBy ? `Delivered · ${d.receivedBy}` : 'Delivered' };
-      case 'Returned':
-        return { date: d.returnedDate ?? d.inTransitDate ?? d.dispatchDate, label: 'Returned' };
-      default:
-        return { date: d.dispatchDate, label: 'Packed' };
+      case 'In Transit': return d.inTransitDate ?? d.dispatchDate;
+      case 'Delivered':  return d.deliveredDate ?? d.dispatchDate;
+      case 'Returned':   return d.returnedDate ?? d.inTransitDate ?? d.dispatchDate;
+      default:           return d.dispatchDate;
     }
   }
 

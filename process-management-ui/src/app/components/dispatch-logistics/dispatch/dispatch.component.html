@@ -56,7 +56,6 @@
             <th scope="col" style="width: 50px;">#</th>
             <th scope="col">Dispatch</th>
             <th scope="col">Customer</th>
-            <th scope="col">Last Update</th>
             <th scope="col">Courier</th>
             <th scope="col">Status</th>
             <th scope="col" class="text-center">Actions</th>
@@ -64,7 +63,7 @@
         </thead>
         <tbody>
           <tr *ngIf="filteredDispatches().length === 0">
-            <td colspan="7" class="text-center py-5 text-muted">
+            <td colspan="6" class="text-center py-5 text-muted">
               <i class="bi bi-inbox fs-2 d-block mb-2"></i>No dispatches found matching your criteria.
             </td>
           </tr>
@@ -91,14 +90,6 @@
               </div>
             </td>
 
-            <!-- Last Update: date of the latest step -->
-            <td>
-              <div class="d-flex flex-column name-wrap" *ngIf="lastUpdate(d) as lu">
-                <span class="text-black text-nowrap">{{ lu.date | date:'dd MMM yyyy' }}</span>
-                <span class="code-text text-muted ellipsis-name" [title]="lu.label">{{ lu.label }}</span>
-              </div>
-            </td>
-
             <!-- Courier & Tracking -->
             <td>
               <div class="d-flex flex-column">
@@ -107,11 +98,14 @@
               </div>
             </td>
 
-            <!-- Status -->
+            <!-- Status, with the date it was reached -->
             <td>
-              <span class="dsp-badge" [ngClass]="statusClass(d.status)">
-                <i class="bi" [ngClass]="statusIcon(d.status)"></i> {{ d.status }}
-              </span>
+              <div class="d-flex flex-column align-items-start status-cell">
+                <span class="dsp-badge" [ngClass]="statusClass(d.status)">
+                  <i class="bi" [ngClass]="statusIcon(d.status)"></i> {{ d.status }}
+                </span>
+                <span class="code-text text-muted text-nowrap">{{ stepDate(d) | date:'dd MMM yyyy' }}</span>
+              </div>
             </td>
 
             <!-- Actions -->

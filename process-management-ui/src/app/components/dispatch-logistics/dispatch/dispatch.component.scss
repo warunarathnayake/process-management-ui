@@ -361,6 +361,11 @@
   color: $text-placeholder;
 }
 
+// Status badge with its date underneath
+.status-cell {
+  gap: 0.15rem;
+}
+
 // ── Dispatch Status Badges ───────────────────────────────────────────────────
 .dsp-badge {
   display: inline-flex;
