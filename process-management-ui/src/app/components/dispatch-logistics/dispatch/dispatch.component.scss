@@ -1,0 +1,524 @@
+@import 'variables';
+@import 'mixins';
+
+// ── Page Shell ──────────────────────────────────────────────────────────────
+.dispatch-page {
+  padding: 0.25rem 0;
+}
+
+// ── Page Header ──────────────────────────────────────────────────────────────
+.page-header {
+  .page-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: $dark-primary;
+  }
+
+  .page-subtitle {
+    font-size: 0.85rem;
+    color: $dark-muted;
+  }
+}
+
+// ── Filter Bar ────────────────────────────────────────────────────────────────
+.filter-bar {
+  .search-wrapper {
+    position: relative;
+    min-width: 260px;
+
+    .search-input {
+      @include pms-form-control;
+      padding-left: 2.25rem;
+      padding-right: 2.25rem;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.85rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: $dark-muted;
+      font-size: 0.88rem;
+      line-height: 1;
+      z-index: 5;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 0.85rem;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 0;
+      color: $dark-muted;
+      font-size: 0.95rem;
+      line-height: 1;
+      z-index: 5;
+      text-decoration: none;
+      border: 0;
+      background: transparent;
+      transition: color 0.15s ease-in-out;
+
+      &:hover {
+        color: $dark-primary;
+      }
+    }
+  }
+
+  .category-filter {
+    min-width: 220px;
+
+    .form-select {
+      @include pms-form-control;
+    }
+  }
+
+  .status-filter {
+    .btn {
+      min-width: 68px;
+    }
+  }
+}
+
+// ── Table Card ────────────────────────────────────────────────────────────────
+.table-card {
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+
+  .table {
+    --bs-table-bg: #ffffff;
+    --bs-table-striped-bg: rgba(0, 0, 0, 0.035);
+  }
+
+  thead tr th {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: $dark-muted;
+    white-space: nowrap;
+  }
+
+  thead tr th:first-child,
+  tbody tr th:first-child,
+  tbody tr td:first-child {
+    padding-left: 1.5rem;
+  }
+
+  tbody th,
+  tbody td {
+    color: #000;
+    white-space: nowrap;        // single-line rows → fixed, compact row height
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+
+  .name-wrap {
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .ellipsis-name {
+    display: block;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .code-text {
+    font-size: 0.73rem;
+    letter-spacing: 0.03em;
+    font-weight: 600;
+  }
+
+  .email-link {
+    font-size: 0.75rem;
+    color: $dark-muted;
+    text-decoration: none;
+
+    &:hover {
+      color: $dark-primary;
+      text-decoration: underline;
+    }
+  }
+
+  .category-chip {
+    display: inline-block;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: $dark-secondary;
+    background-color: $bg-surface-subtle;
+    border: 1px solid $border-light;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .table-footer {
+    padding: 0.75rem 1.5rem;
+    font-size: 0.78rem;
+    color: $text-placeholder;
+    background: $bg-surface-subtle;
+
+    .pagination {
+      .page-item.disabled {
+        cursor: not-allowed;
+
+        .page-link {
+          opacity: 0.45;
+          pointer-events: none;
+        }
+      }
+
+      .page-link {
+        font-weight: 500;
+        cursor: pointer;
+        transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+      }
+    }
+  }
+}
+
+// ── Avatar (Solid Black Circle with White Icon) ──────────────────────────────
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #000000;
+  color: #ffffff;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+// ── Status Badge ─────────────────────────────────────────────────────────────
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.28em 0.7em;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.15s;
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &.status-active {
+    background: #dcfce7;
+    color: #16a34a;
+  }
+
+  &.status-inactive {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+}
+// ── Native Bootstrap Modal Customization ─────────────────────────────────────
+.modal-content {
+  border-radius: 12px;
+  background-color: $bg-surface;
+
+  .modal-title {
+    color: $dark-primary;
+  }
+
+  .modal-subtitle {
+    font-size: 0.8125rem;
+    color: $dark-muted;
+  }
+
+  .modal-field-desc {
+    font-size: 0.775rem;
+    color: $dark-muted;
+  }
+
+  .form-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: $dark-primary;
+    margin-bottom: 0.35rem;
+  }
+
+  .input-group-text {
+    background-color: $bg-surface-subtle;
+    border-color: $border-color;
+    color: $dark-secondary;
+    font-size: 0.85rem;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+
+  .form-control,
+  .form-select {
+    @include pms-form-control;
+  }
+
+  .form-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-right: 0;
+
+    .form-check-input {
+      --bs-form-check-bg: #ffffff;
+      background-color: #ffffff;
+      border: 1.5px solid #94a3b8;
+      cursor: pointer;
+      margin-top: 0;
+      float: none;
+
+      &:focus {
+        border-color: $dark-primary;
+        box-shadow: $focus-ring;
+      }
+
+      &:checked {
+        background-color: $dark-primary;
+        border-color: $dark-primary;
+      }
+    }
+
+    .form-check-label {
+      color: $dark-primary;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+  }
+
+  .input-group:focus-within {
+    .input-group-text {
+      border-color: $dark-primary;
+      background-color: $bg-surface;
+      color: $dark-primary;
+    }
+
+    .form-control,
+    .form-select {
+      border-color: $dark-primary;
+      background-color: $bg-surface;
+      color: $dark-primary;
+      box-shadow: $focus-ring;
+    }
+  }
+
+  .modal-btn.modal-btn-wide {
+    width: auto;
+    padding-inline: 0.9rem;
+  }
+
+  .modal-btn {
+    width: 105px;
+    min-width: 105px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    background-color: transparent;
+    border-color: $dark-primary;
+    color: $dark-primary;
+    font-weight: 500;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, color 0.15s ease-in-out;
+
+    &:hover {
+      background-color: $dark-primary;
+      border-color: $dark-primary;
+      color: #ffffff;
+    }
+
+    &:active {
+      background-color: $dark-active;
+      border-color: $dark-active;
+      color: #ffffff;
+    }
+  }
+}
+
+// Active / Inactive switch in the modal footer.
+@include pms-status-switch;
+
+// Status modal opens above the details view
+.modal.modal-stacked { z-index: 1075; }
+.modal-backdrop.modal-stacked { z-index: 1070; }
+
+.modal-content .form-select.is-placeholder {
+  color: $text-placeholder;
+}
+
+// ── Dispatch Status Badges ───────────────────────────────────────────────────
+.dsp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.26em 0.7em;
+  border-radius: 20px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.dsp-packed     { background: #e2e8f0; color: #334155; }
+  &.dsp-in-transit { background: #fef3c7; color: #b45309; }
+  &.dsp-delivered  { background: #dcfce7; color: #15803d; }
+  &.dsp-returned   { background: #fee2e2; color: #dc2626; }
+}
+
+// ── Form: selected order summary ─────────────────────────────────────────────
+.order-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid $border-light;
+  border-radius: 8px;
+  background: $bg-surface-subtle;
+  font-size: 0.8rem;
+  color: $dark-primary;
+
+  i { color: $dark-muted; margin-right: 0.25rem; }
+
+  &.order-strip-empty { color: $dark-muted; }
+}
+
+// ── Details: progress timeline ───────────────────────────────────────────────
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid $border-light;
+  border-radius: 10px;
+  background: $bg-surface-subtle;
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: $text-placeholder;
+    flex-shrink: 0;
+
+    > i {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid currentColor;
+      font-size: 0.9rem;
+    }
+
+    > div { display: flex; flex-direction: column; line-height: 1.2; }
+
+    .step-label { font-size: 0.8rem; font-weight: 600; }
+    .step-date { font-size: 0.72rem; }
+
+    &.done {
+      color: #15803d;
+      > i { background: #15803d; border-color: #15803d; color: #fff; }
+      .step-date { color: $dark-muted; }
+    }
+
+    &.failed {
+      color: #dc2626;
+      > i { background: #dc2626; border-color: #dc2626; color: #fff; }
+      .step-date { color: $dark-muted; }
+    }
+  }
+
+  .step-line {
+    flex: 1 1 auto;
+    height: 2px;
+    min-width: 1rem;
+    background: $border-light;
+
+    &.done { background: #15803d; }
+    &.failed { background: #dc2626; }
+  }
+}
+
+// ── Details grid ─────────────────────────────────────────────────────────────
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem 1rem;
+
+  > div { display: flex; flex-direction: column; min-width: 0; }
+  .span-2 { grid-column: span 2; }
+
+  .detail-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $dark-muted;
+  }
+
+  .detail-value {
+    font-size: 0.85rem;
+    color: $dark-primary;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+// ── Details: items table ─────────────────────────────────────────────────────
+.items-card {
+  border: 1px solid $border-light;
+  border-radius: 10px;
+  overflow: hidden;
+
+  .table { --bs-table-bg: #ffffff; font-size: 0.82rem; }
+
+  thead th {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: $dark-muted;
+    background: $bg-surface-subtle;
+  }
+
+  // Fixed row height + filler rows: the modal keeps one size on every page
+  td { height: 37px; padding: 0.3rem 0.75rem; white-space: nowrap; }
+  tr.filler-row td { border-bottom: 0; }
+
+  .items-footer {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.74rem;
+    color: $text-placeholder;
+    background: $bg-surface-subtle;
+    border-top: 1px solid $border-light;
+
+    .pagination .page-item.disabled .page-link { opacity: 0.45; pointer-events: none; }
+  }
+
+  .sku {
+    margin-left: 0.35rem;
+    font-size: 0.68rem;
+    color: $dark-muted;
+  }
+}
+
+// ── Update Status: New Status switch (same style as the Dashboard toggle) ───
+.step-switch .btn {
+  font-size: 0.8rem;
+  padding: 0.25rem 0.85rem;
+}

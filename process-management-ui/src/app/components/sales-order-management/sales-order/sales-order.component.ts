@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CustomerStoreService } from '../../customer-management/customer-store.service';
+import { DispatchStoreService } from '../../dispatch-logistics/dispatch-store.service';
 import { CustomerFormModalComponent, CustomerSavedEvent } from '../../customer-management/customer-form-modal/customer-form-modal.component';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import {
@@ -78,6 +79,7 @@ export class SalesOrderComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly customerStore = inject(CustomerStoreService);
+  private readonly dispatchStore = inject(DispatchStoreService);
   private readonly orderStore = inject(SalesOrderStoreService);
 
   // ── Reference Catalogs (Customers & Finished Products) ────────────────────
@@ -378,8 +380,9 @@ export class SalesOrderComponent implements OnInit {
     return so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered';
   }
 
+  /** Drafts and confirmed orders can be edited, until the goods are packed for dispatch. */
   canEdit(so: SalesOrder): boolean {
-    return so.status === 'Draft' || so.status === 'Confirmed';
+    return (so.status === 'Draft' || so.status === 'Confirmed') && !this.dispatchStore.hasOpenDispatch(so.soNumber);
   }
 
   canDelete(so: SalesOrder): boolean {
