@@ -1,8 +1,9 @@
-import { Component, signal, computed } from '@angular/core';
+import { Component, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import { pageWindow } from '../../../shared/utils/pagination';
+import { CustomerStoreService } from '../../customer-management/customer-store.service';
 
 export interface CatalogProductOption {
   id: number;
@@ -16,6 +17,7 @@ export interface CustomerOption {
   id: number;
   name: string;
   code: string;
+  status: 'Active' | 'Inactive';
 }
 
 export interface PrivateLabelProduct {
@@ -61,17 +63,35 @@ export class PrivateLabelProductComponent {
     { id: 15, name: 'Luxury Glow 4-Piece Discovery Gift Set', sku: 'PRD-GFT-015', category: 'Gift Sets & Bundles', unit: 'Box (set)' }
   ];
 
-  // ── Customers (customer_id reference) ───────────────────────────────────────
-  readonly customersList: CustomerOption[] = [
-    { id: 1, name: 'Ceylon Luxe Spa & Wellness',     code: 'CUS-001' },
-    { id: 2, name: 'Serene Grand Hotels & Resorts',  code: 'CUS-002' },
-    { id: 3, name: 'Aura Botanics Retail Ltd.',      code: 'CUS-003' },
-    { id: 4, name: 'Velvet & Vine Beauty Boutiques', code: 'CUS-004' },
-    { id: 5, name: 'PureGlow Aesthetics Clinic',     code: 'CUS-005' },
-    { id: 6, name: 'Lotus & Fern Eco Resort',        code: 'CUS-006' },
-    { id: 7, name: "Gentlemen's Barber Co.",         code: 'CUS-007' },
-    { id: 8, name: 'Little Blossom Baby Care',       code: 'CUS-008' }
-  ];
+  // ── Customers (customer_id reference, from the Customer Directory) ───────
+  private readonly customerStore = inject(CustomerStoreService);
+
+  /** Every customer (for names in the table and the list filter). */
+  private readonly customerOptions = computed<CustomerOption[]>(() =>
+    this.customerStore.customers().map(c => ({ id: c.id, name: c.name, code: c.code, status: c.status }))
+  );
+
+  get customersList(): CustomerOption[] {
+    return this.customerOptions();
+  }
+
+  /** Customers offered in the form: active ones, plus the mapping's own customer when editing. */
+  private readonly activeCustomerOptions = computed(() =>
+    this.customerOptions().filter(c => c.status === 'Active')
+  );
+
+  get selectableCustomers(): CustomerOption[] {
+    const active = this.activeCustomerOptions();
+    const current = Number(this.formData?.customerId);
+    if (!current || active.some(c => c.id === current)) return active;
+    const own = this.customerOptions().find(c => c.id === current);
+    if (!own) return active;
+    if (this.selectableCache?.own !== own || this.selectableCache.active !== active) {
+      this.selectableCache = { own, active, list: [own, ...active] };
+    }
+    return this.selectableCache.list;
+  }
+  private selectableCache?: { own: CustomerOption; active: CustomerOption[]; list: CustomerOption[] };
 
   // ── Filters & Search ────────────────────────────────────────────────────────
   searchQuery    = signal('');
@@ -89,7 +109,7 @@ export class PrivateLabelProductComponent {
 
   formData: PrivateLabelFormData = {
     productId: 1,
-    customerId: 1,
+    customerId: 0,
     brandName: '',
     status: 'Active'
   };
@@ -194,7 +214,7 @@ export class PrivateLabelProductComponent {
     this.selectedItem.set(null);
     this.formData = {
       productId: this.productsList[0].id,
-      customerId: this.customersList[0].id,
+      customerId: 0,   // chosen on purpose
       brandName: '',
       status: 'Active'
     };
@@ -229,7 +249,7 @@ export class PrivateLabelProductComponent {
     } else {
       this.formData = {
         productId: this.productsList[0].id,
-        customerId: this.customersList[0].id,
+        customerId: 0,   // chosen on purpose
         brandName: '',
         status: 'Active'
       };
@@ -240,6 +260,11 @@ export class PrivateLabelProductComponent {
     const brandName = this.formData.brandName.trim();
     const productId = Number(this.formData.productId);
     const customerId = Number(this.formData.customerId);
+
+    if (!customerId) {
+      alert('Please select a customer.');
+      return;
+    }
 
     if (!brandName) {
       alert('Brand name is required.');

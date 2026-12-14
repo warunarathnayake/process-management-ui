@@ -372,3 +372,8 @@
 
 // Active / Inactive switch in the modal footer.
 @include pms-status-switch;
+
+// Customer select still showing "Select customer…"
+.modal-content .form-select.is-placeholder {
+  color: $text-placeholder;
+}
