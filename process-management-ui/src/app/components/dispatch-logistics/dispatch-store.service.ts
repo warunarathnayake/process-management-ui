@@ -26,6 +26,7 @@ export interface Dispatch {
   inTransitDate?: string;
   deliveredDate?: string;
   receivedBy?: string;
+  returnedDate?: string;
   returnReason?: string;
   notes?: string;
 }
@@ -157,8 +158,8 @@ export class DispatchStoreService {
     if (d) this.setOrderStatus(d.soNumber, 'Delivered');
   }
 
-  markReturned(id: number, reason: string): void {
-    const d = this.patch(id, { status: 'Returned', returnReason: reason });
+  markReturned(id: number, date: string, reason: string): void {
+    const d = this.patch(id, { status: 'Returned', returnedDate: date, returnReason: reason });
     if (d) this.setOrderStatus(d.soNumber, 'Confirmed'); // can be dispatched again
   }
 

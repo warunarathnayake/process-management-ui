@@ -91,6 +91,20 @@ export class DispatchComponent {
     return so ? so.items.reduce((sum, i) => sum + i.quantity, 0) : 0;
   }
 
+  /** The date of the dispatch's latest step, with what happened on it. */
+  lastUpdate(d: Dispatch): { date: string; label: string } {
+    switch (d.status) {
+      case 'In Transit':
+        return { date: d.inTransitDate ?? d.dispatchDate, label: 'Dispatched' };
+      case 'Delivered':
+        return { date: d.deliveredDate ?? d.dispatchDate, label: d.receivedBy ? `Delivered · ${d.receivedBy}` : 'Delivered' };
+      case 'Returned':
+        return { date: d.returnedDate ?? d.inTransitDate ?? d.dispatchDate, label: 'Returned' };
+      default:
+        return { date: d.dispatchDate, label: 'Packed' };
+    }
+  }
+
   canEdit(d: Dispatch): boolean {
     return d.status === 'Packed';
   }
@@ -306,16 +320,15 @@ export class DispatchComponent {
     const d = this.statusTarget();
     if (!d) return;
 
-    if (this.statusStep !== 'Returned') {
-      const earliest = this.statusStep === 'Delivered' ? (d.inTransitDate ?? d.dispatchDate) : d.dispatchDate;
-      if (!this.statusDate) {
-        alert('Please enter the date.');
-        return;
-      }
-      if (this.statusDate < earliest) {
-        alert(`The date cannot be earlier than ${earliest}.`);
-        return;
-      }
+    // Delivered / Returned happen after the goods left; In Transit after packing.
+    const earliest = this.statusStep === 'In Transit' ? d.dispatchDate : (d.inTransitDate ?? d.dispatchDate);
+    if (!this.statusDate) {
+      alert('Please enter the date.');
+      return;
+    }
+    if (this.statusDate < earliest) {
+      alert(`The date cannot be earlier than ${earliest}.`);
+      return;
     }
 
     switch (this.statusStep) {
@@ -337,7 +350,7 @@ export class DispatchComponent {
           alert('Please enter why the delivery was returned.');
           return;
         }
-        this.store.markReturned(d.id, reason);
+        this.store.markReturned(d.id, this.statusDate, reason);
         break;
       }
     }
