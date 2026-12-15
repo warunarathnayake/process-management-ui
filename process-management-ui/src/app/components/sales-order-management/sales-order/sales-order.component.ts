@@ -3,23 +3,30 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CustomerStoreService } from '../../customer-management/customer-store.service';
-import { DispatchStoreService } from '../../dispatch-logistics/dispatch-store.service';
+import { Dispatch, DispatchStoreService } from '../../dispatch-logistics/dispatch-store.service';
 import { CustomerFormModalComponent, CustomerSavedEvent } from '../../customer-management/customer-form-modal/customer-form-modal.component';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import {
   CatalogProduct,
   DerivedOrderPaymentStatus,
   DiscountResult,
-  SalesOrderStoreService
+  SalesOrderStoreService,
+  isLiveOrder
 } from '../sales-order-store.service';
 import { pageWindow } from '../../../shared/utils/pagination';
 
+/**
+ * Draft → Confirmed → Packed → Dispatched → Delivered, or Cancelled / Returned.
+ * Packed, Dispatched, Delivered and Returned are set by Dispatches.
+ */
 export type SalesOrderStatus =
   | 'Draft'
   | 'Confirmed'
+  | 'Packed'
   | 'Dispatched'
   | 'Delivered'
-  | 'Cancelled';
+  | 'Cancelled'
+  | 'Returned';
 
 export interface SalesOrderItem {
   productSku: string;
@@ -129,8 +136,10 @@ export class SalesOrderComponent implements OnInit {
     'All',
     'Draft',
     'Confirmed',
+    'Packed',
     'Dispatched',
     'Delivered',
+    'Returned',
     'Cancelled'
   ];
 
@@ -334,8 +343,10 @@ export class SalesOrderComponent implements OnInit {
     switch (status) {
       case 'Draft':      return 'so-status-draft';
       case 'Confirmed':  return 'so-status-confirmed';
+      case 'Packed':     return 'so-status-packed';
       case 'Dispatched': return 'so-status-dispatched';
       case 'Delivered':  return 'so-status-delivered';
+      case 'Returned':   return 'so-status-returned';
       case 'Cancelled':  return 'so-status-cancelled';
     }
   }
@@ -344,8 +355,10 @@ export class SalesOrderComponent implements OnInit {
     switch (status) {
       case 'Draft':      return 'bi-file-earmark';
       case 'Confirmed':  return 'bi-check-circle-fill';
+      case 'Packed':     return 'bi-box-seam';
       case 'Dispatched': return 'bi-truck';
       case 'Delivered':  return 'bi-box-seam-fill';
+      case 'Returned':   return 'bi-arrow-return-left';
       case 'Cancelled':  return 'bi-x-circle-fill';
     }
   }
@@ -377,12 +390,13 @@ export class SalesOrderComponent implements OnInit {
   }
 
   canManagePayments(so: SalesOrder): boolean {
-    return so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered';
+    return isLiveOrder(so.status);
   }
 
   /** Drafts and confirmed orders can be edited, until the goods are packed for dispatch. */
   canEdit(so: SalesOrder): boolean {
-    return (so.status === 'Draft' || so.status === 'Confirmed') && !this.dispatchStore.hasOpenDispatch(so.soNumber);
+    return (so.status === 'Draft' || so.status === 'Confirmed' || so.status === 'Returned') &&
+      !this.dispatchStore.hasOpenDispatch(so.soNumber);
   }
 
   canDelete(so: SalesOrder): boolean {
@@ -531,7 +545,7 @@ export class SalesOrderComponent implements OnInit {
       orderDate: so.orderDate,
       deliveryDate: so.deliveryDate,
       paymentTerms: so.paymentTerms,
-      status: so.status === 'Confirmed' ? 'Confirmed' : so.status === 'Cancelled' ? 'Cancelled' : 'Draft',
+      status: so.status === 'Draft' || so.status === 'Cancelled' ? so.status : 'Confirmed',
       notes: so.notes ?? '',
       items: so.items.map(i => {
         const catalogProd = this.productsCatalog.find(p => p.sku === i.productSku);
@@ -717,7 +731,7 @@ export class SalesOrderComponent implements OnInit {
           so.customerCode === customerCode &&
           so.soNumber.toUpperCase() !== soNumber &&
           so.paymentTerms.startsWith('Net') &&
-          (so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered'))
+          isLiveOrder(so.status))
         .reduce((sum, so) =>
           sum + Math.max(0, this.orderStore.orderNetTotal(so) - this.orderStore.orderSettledPaid(so.soNumber)), 0)
     );
@@ -753,6 +767,51 @@ export class SalesOrderComponent implements OnInit {
 
   closeViewModal(): void {
     this.showViewModal.set(false);
+  }
+
+  // ── Delivery (read-only; dispatches are managed on the Dispatches page) ──
+  orderDispatch(so: SalesOrder): Dispatch | undefined {
+    return this.dispatchStore.dispatchFor(so.soNumber);
+  }
+
+  dispatchDate(d: Dispatch): string {
+    return this.dispatchStore.stepDate(d);
+  }
+
+  /** Date shown under the status badge: the date the order reached its current step. */
+  statusDate(so: SalesOrder): string | null {
+    if (so.status === 'Draft' || so.status === 'Confirmed') return so.deliveryDate || null;
+    if (so.status === 'Cancelled') return null;
+    const d = this.orderDispatch(so);
+    return d ? this.dispatchDate(d) : null;
+  }
+
+  /** Not yet dispatched and the scheduled delivery date has passed. */
+  isOverdue(so: SalesOrder): boolean {
+    return (so.status === 'Draft' || so.status === 'Confirmed') && !!so.deliveryDate && so.deliveryDate < this.todayIso();
+  }
+
+  /** Earlier deliveries of the order that were returned (not counting the one shown). */
+  earlierReturns(so: SalesOrder, shown: Dispatch): number {
+    return this.dispatchStore.returnedCount(so.soNumber) - (shown.status === 'Returned' ? 1 : 0);
+  }
+
+  dispatchBadgeClass(d: Dispatch): string {
+    return 'dsp-' + d.status.toLowerCase().replace(' ', '-');
+  }
+
+  dispatchIcon(d: Dispatch): string {
+    switch (d.status) {
+      case 'Packed':     return 'bi-box-seam';
+      case 'In Transit': return 'bi-truck';
+      case 'Delivered':  return 'bi-check-circle-fill';
+      case 'Returned':   return 'bi-arrow-return-left';
+    }
+  }
+
+  viewDispatch(d: Dispatch): void {
+    this.closeViewModal();
+    this.router.navigate(['/dispatches'], { queryParams: { view: d.dispatchNumber } });
   }
 
   editFromView(): void {

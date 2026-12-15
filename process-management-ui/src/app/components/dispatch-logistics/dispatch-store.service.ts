@@ -3,10 +3,10 @@ import { SalesOrderStoreService } from '../sales-order-management/sales-order-st
 import type { SalesOrder, SalesOrderStatus } from '../sales-order-management/sales-order/sales-order.component';
 
 /**
- * Packed     → goods packed, waiting for pickup (order stays Confirmed, locked for editing)
+ * Packed     → goods packed, waiting for pickup (order becomes Packed)
  * In Transit → left the warehouse                (order becomes Dispatched)
  * Delivered  → received by the customer          (order becomes Delivered)
- * Returned   → delivery failed / sent back       (order goes back to Confirmed)
+ * Returned   → delivery failed / sent back       (order becomes Returned; it can be dispatched again)
  */
 export type DispatchStatus = 'Packed' | 'In Transit' | 'Delivered' | 'Returned';
 
@@ -97,17 +97,38 @@ export class DispatchStoreService {
     return d.status !== 'Returned';
   }
 
-  /** Confirmed orders that have no open dispatch: the ones that can be dispatched now. */
+  /** Confirmed or Returned orders that have no open dispatch: the ones that can be dispatched now. */
   readonly dispatchableOrders = computed<SalesOrder[]>(() => {
     const covered = new Set(this.dispatches().filter(d => this.isOpen(d)).map(d => d.soNumber));
     return this.orderStore.salesOrders()
-      .filter(so => so.status === 'Confirmed' && !covered.has(so.soNumber))
+      .filter(so => (so.status === 'Confirmed' || so.status === 'Returned') && !covered.has(so.soNumber))
       .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate));
   });
 
   /** True while an order is packed or out for delivery, so it must not be edited. */
   hasOpenDispatch(soNumber: string): boolean {
     return this.dispatches().some(d => d.soNumber === soNumber && this.isOpen(d));
+  }
+
+  /** The order's current dispatch: its open one, or else its most recent returned one. */
+  dispatchFor(soNumber: string): Dispatch | undefined {
+    const mine = this.dispatches().filter(d => d.soNumber === soNumber);
+    return mine.find(d => this.isOpen(d)) ?? mine.sort((a, b) => b.id - a.id)[0];
+  }
+
+  /** How many earlier deliveries of the order were returned. */
+  returnedCount(soNumber: string): number {
+    return this.dispatches().filter(d => d.soNumber === soNumber && d.status === 'Returned').length;
+  }
+
+  /** Date the dispatch reached its current status. */
+  stepDate(d: Dispatch): string {
+    switch (d.status) {
+      case 'In Transit': return d.inTransitDate ?? d.dispatchDate;
+      case 'Delivered':  return d.deliveredDate ?? d.dispatchDate;
+      case 'Returned':   return d.returnedDate ?? d.inTransitDate ?? d.dispatchDate;
+      default:           return d.dispatchDate;
+    }
   }
 
   findOrder(soNumber: string): SalesOrder | undefined {
@@ -135,6 +156,7 @@ export class DispatchStoreService {
       ...details
     };
     this.dispatches.update(list => [dispatch, ...list]);
+    this.setOrderStatus(so.soNumber, 'Packed');
     return dispatch;
   }
 
@@ -145,7 +167,9 @@ export class DispatchStoreService {
 
   /** Deletes a dispatch that has not left the warehouse yet. */
   remove(id: number): void {
-    this.dispatches.update(list => list.filter(d => d.id !== id));
+    const d = this.dispatches().find(x => x.id === id);
+    this.dispatches.update(list => list.filter(x => x.id !== id));
+    if (d) this.setOrderStatus(d.soNumber, this.returnedCount(d.soNumber) > 0 ? 'Returned' : 'Confirmed');
   }
 
   markInTransit(id: number, date: string): void {
@@ -160,7 +184,7 @@ export class DispatchStoreService {
 
   markReturned(id: number, date: string, reason: string): void {
     const d = this.patch(id, { status: 'Returned', returnedDate: date, returnReason: reason });
-    if (d) this.setOrderStatus(d.soNumber, 'Confirmed'); // can be dispatched again
+    if (d) this.setOrderStatus(d.soNumber, 'Returned'); // can be dispatched again
   }
 
   private patch(id: number, changes: Partial<Dispatch>): Dispatch | undefined {

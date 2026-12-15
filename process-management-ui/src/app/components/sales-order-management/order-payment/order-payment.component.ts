@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import {
   SalesOrderStoreService,
+  isLiveOrder,
   OrderPayment,
   OrderPaymentMethod,
   OrderPaymentStatus
@@ -96,9 +97,7 @@ export class OrderPaymentComponent implements OnInit {
       .salesOrders()
       .filter(
         so =>
-          so.status === 'Confirmed' ||
-          so.status === 'Dispatched' ||
-          so.status === 'Delivered' ||
+          isLiveOrder(so.status) ||
           paidOrderSet.has(so.soNumber)
       )
       .map(so => ({

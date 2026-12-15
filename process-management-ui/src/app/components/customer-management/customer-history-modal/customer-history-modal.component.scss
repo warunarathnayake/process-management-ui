@@ -188,8 +188,10 @@ $row-height: 52px;
 .so-status-badge {
   &.so-status-draft      { background: #e2e8f0; color: #334155; }
   &.so-status-confirmed  { background: #dbeafe; color: #1d4ed8; }
+  &.so-status-packed     { background: #ede9fe; color: #6d28d9; }
   &.so-status-dispatched { background: #fef3c7; color: #b45309; }
   &.so-status-delivered  { background: #dcfce7; color: #15803d; }
+  &.so-status-returned   { background: #ffedd5; color: #c2410c; }
   &.so-status-cancelled  { background: #fee2e2; color: #dc2626; }
 }
 

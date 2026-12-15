@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import { pageWindow } from '../../../shared/utils/pagination';
-import { SalesOrderStoreService } from '../../sales-order-management/sales-order-store.service';
+import { SalesOrderStoreService, isLiveOrder } from '../../sales-order-management/sales-order-store.service';
 import { CUSTOMER_TYPES, Customer, CustomerStoreService } from '../customer-store.service';
 import { CustomerFormModalComponent, CustomerSavedEvent } from '../customer-form-modal/customer-form-modal.component';
 import { CustomerHistoryModalComponent } from '../customer-history-modal/customer-history-modal.component';
@@ -40,13 +40,13 @@ export class CustomerComponent {
 
   // ── Computed ──────────────────────────────────────────────────────────────
   /**
-   * Joined date = the customer's first real order (Confirmed, Dispatched or
-   * Delivered). Drafts and cancelled orders do not make someone a customer.
+   * Joined date = the customer's first real (live) order.
+   * Drafts and cancelled orders do not make someone a customer.
    */
   firstOrderDates = computed(() => {
     const map = new Map<string, string>();
     for (const so of this.salesStore.salesOrders()) {
-      if (so.status !== 'Confirmed' && so.status !== 'Dispatched' && so.status !== 'Delivered') continue;
+      if (!isLiveOrder(so.status)) continue;
       const prev = map.get(so.customerCode);
       if (!prev || so.orderDate < prev) map.set(so.customerCode, so.orderDate);
     }
