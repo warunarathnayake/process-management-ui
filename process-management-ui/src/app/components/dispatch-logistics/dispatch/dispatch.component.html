@@ -32,7 +32,7 @@
     <div class="category-filter">
       <select class="form-select form-select-sm" [ngModel]="courierFilter()" (ngModelChange)="setCourierFilter($event)">
         <option value="All">All Couriers</option>
-        <option *ngFor="let c of couriers" [value]="c">{{ c }}</option>
+        <option *ngFor="let c of couriers()" [value]="c">{{ c }}</option>
       </select>
     </div>
 
@@ -94,7 +94,10 @@
             <td>
               <div class="d-flex flex-column">
                 <span class="text-black text-nowrap">{{ d.courier }}</span>
-                <span class="code-text text-muted text-nowrap">{{ d.trackingNumber || 'No tracking no.' }}</span>
+                <a *ngIf="trackingLink(d) as link; else plainNo" class="code-text track-link text-nowrap" [href]="link" target="_blank" rel="noopener">
+                  {{ d.trackingNumber }}<i class="bi bi-box-arrow-up-right"></i>
+                </a>
+                <ng-template #plainNo><span class="code-text text-muted text-nowrap">{{ d.trackingNumber || 'No tracking no.' }}</span></ng-template>
               </div>
             </td>
 
@@ -251,7 +254,8 @@
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-truck"></i></span>
               <select class="form-select form-select-sm" [(ngModel)]="formData.courier">
-                <option *ngFor="let c of couriers" [value]="c">{{ c }}</option>
+                <option value="" disabled>{{ formCouriers.length ? 'Select a courier…' : 'No active couriers' }}</option>
+                <option *ngFor="let c of formCouriers" [value]="c">{{ c }}</option>
               </select>
             </div>
           </div>
@@ -261,7 +265,7 @@
             <label class="form-label form-label-sm">Tracking / Vehicle No. <span class="text-muted fw-normal">· optional</span></label>
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
-              <input type="text" class="form-control form-control-sm" placeholder="e.g. IEC-88213451" [(ngModel)]="formData.trackingNumber" />
+              <input type="text" class="form-control form-control-sm" [placeholder]="trackingPlaceholder" [(ngModel)]="formData.trackingNumber" />
             </div>
           </div>
 
@@ -335,7 +339,12 @@
         <!-- Details -->
         <div class="detail-grid mb-3">
           <div><span class="detail-label">Courier</span><span class="detail-value">{{ v.courier }}</span></div>
-          <div><span class="detail-label">Tracking / Vehicle No.</span><span class="detail-value">{{ v.trackingNumber || '—' }}</span></div>
+          <div><span class="detail-label">Tracking / Vehicle No.</span><span class="detail-value">
+            <a *ngIf="trackingLink(v) as link; else plainTracking" class="track-link" [href]="link" target="_blank" rel="noopener">
+              {{ v.trackingNumber }}<i class="bi bi-box-arrow-up-right"></i>
+            </a>
+            <ng-template #plainTracking>{{ v.trackingNumber || '—' }}</ng-template>
+          </span></div>
           <div><span class="detail-label">{{ v.status === 'Returned' ? 'Return Reason' : 'Received By' }}</span>
                <span class="detail-value">{{ (v.status === 'Returned' ? v.returnReason : v.receivedBy) || '—' }}</span></div>
           <div class="span-2"><span class="detail-label">Delivery Address</span><span class="detail-value" [title]="v.deliveryAddress">{{ v.deliveryAddress }}</span></div>

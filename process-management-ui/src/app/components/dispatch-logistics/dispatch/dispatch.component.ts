@@ -5,7 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import { pageWindow } from '../../../shared/utils/pagination';
 import { CustomerStoreService } from '../../customer-management/customer-store.service';
-import { COURIERS, Dispatch, DispatchStatus, DispatchStoreService } from '../dispatch-store.service';
+import { Dispatch, DispatchStatus, DispatchStoreService } from '../dispatch-store.service';
+import { CourierStoreService } from '../courier-store.service';
 import type { SalesOrder } from '../../sales-order-management/sales-order/sales-order.component';
 
 interface DispatchFormData {
@@ -32,13 +33,22 @@ export class DispatchComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly customerStore = inject(CustomerStoreService);
+  private readonly courierStore = inject(CourierStoreService);
 
-  readonly couriers = COURIERS;
+  /** Every courier, for the filter (managed on the Courier Services page). */
+  readonly couriers = computed(() => this.courierStore.couriers().map(c => c.name));
   readonly statusFilters: readonly ('All' | DispatchStatus)[] = ['All', 'Packed', 'In Transit', 'Delivered', 'Returned'];
 
   ngOnInit(): void {
     // Sales Orders → "View Dispatch" links here with ?view=DSP-xxxx
     this.route.queryParamMap.subscribe(params => {
+      // Courier Services → "View Dispatches" links here with ?courier=<name>
+      const courier = params.get('courier');
+      if (courier) {
+        this.setCourierFilter(courier);
+        this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+        return;
+      }
       const number = params.get('view')?.trim().toUpperCase();
       if (!number) return;
       const d = this.store.dispatches().find(x => x.dispatchNumber.toUpperCase() === number);
@@ -166,7 +176,7 @@ export class DispatchComponent implements OnInit {
       soNumber: '',
       deliveryAddress: '',
       dispatchDate: this.todayIso(),
-      courier: COURIERS[0],
+      courier: this.courierStore.activeCouriers()[0]?.name ?? '',
       trackingNumber: '',
       notes: ''
     };
@@ -205,6 +215,26 @@ export class DispatchComponent implements OnInit {
     this.formData = d ? this.formFrom(d) : this.emptyForm();
   }
 
+  /** Active couriers, plus the dispatch's current one if it has since been deactivated. */
+  get formCouriers(): string[] {
+    const names = this.courierStore.activeCouriers().map(c => c.name);
+    const current = this.formData.courier;
+    return current && !names.includes(current) ? [current, ...names] : names;
+  }
+
+  /** Tracking field hint that suits the chosen courier's type. */
+  get trackingPlaceholder(): string {
+    switch (this.courierStore.findByName(this.formData.courier)?.serviceType) {
+      case 'Own Fleet':       return 'Vehicle no., e.g. WP LB-4521';
+      case 'Customer Pickup': return 'Not needed for pickups';
+      default:                return 'e.g. IEC-88213451';
+    }
+  }
+
+  trackingLink(d: Dispatch): string | null {
+    return this.courierStore.trackingLink(d.courier, d.trackingNumber);
+  }
+
   /** Choosing an order fills in the customer's address. */
   onOrderChange(soNumber: string): void {
     const so = this.store.findOrder(soNumber);
@@ -232,6 +262,10 @@ export class DispatchComponent implements OnInit {
     }
     if (this.formData.dispatchDate < so.orderDate) {
       alert('Dispatch date cannot be earlier than the order date.');
+      return;
+    }
+    if (!this.formData.courier) {
+      alert('Please select a courier.');
       return;
     }
 

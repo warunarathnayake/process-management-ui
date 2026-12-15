@@ -694,7 +694,9 @@
             <span class="fw-semibold text-black">{{ od.dispatchNumber }}</span>
             <span class="dsp-badge" [ngClass]="dispatchBadgeClass(od)"><i class="bi" [ngClass]="dispatchIcon(od)"></i> {{ od.status }}</span>
             <span class="text-nowrap">{{ dispatchDate(od) | date:'dd MMM yyyy' }}</span>
-            <span class="text-truncate">{{ od.courier }}<ng-container *ngIf="od.trackingNumber"> · {{ od.trackingNumber }}</ng-container></span>
+            <span class="text-truncate">{{ od.courier }}<ng-container *ngIf="od.trackingNumber"> ·
+              <a *ngIf="trackingLink(od) as link; else plainNo" class="track-link" [href]="link" target="_blank" rel="noopener">{{ od.trackingNumber }}<i class="bi bi-box-arrow-up-right"></i></a>
+              <ng-template #plainNo>{{ od.trackingNumber }}</ng-template></ng-container></span>
             <span *ngIf="od.status === 'Delivered' && od.receivedBy" class="text-truncate">Received by {{ od.receivedBy }}</span>
             <span *ngIf="od.status === 'Returned' && od.returnReason" class="text-truncate">Returned: {{ od.returnReason }}</span>
             <span *ngIf="earlierReturns(vso, od) > 0" class="text-muted text-nowrap">
