@@ -34,14 +34,6 @@ export interface Dispatch {
 export type DispatchDetails = Pick<Dispatch,
   'soNumber' | 'deliveryAddress' | 'dispatchDate' | 'courier' | 'trackingNumber' | 'notes'>;
 
-/** Couriers and delivery methods (until Courier Services manages them). */
-export const COURIERS: readonly string[] = [
-  'Own Delivery Van',
-  'Island Express Couriers',
-  'SwiftLanka Logistics',
-  'Customer Pickup'
-];
-
 /** Shared dispatch records; keeps each sales order's status in step with its dispatch. */
 @Injectable({ providedIn: 'root' })
 export class DispatchStoreService {
@@ -129,6 +121,24 @@ export class DispatchStoreService {
       case 'Returned':   return d.returnedDate ?? d.inTransitDate ?? d.dispatchDate;
       default:           return d.dispatchDate;
     }
+  }
+
+  /** Open (packed or in transit) and total dispatches per courier name. */
+  readonly courierUsage = computed(() => {
+    const map = new Map<string, { open: number; total: number }>();
+    for (const d of this.dispatches()) {
+      const u = map.get(d.courier) ?? { open: 0, total: 0 };
+      u.total++;
+      if (d.status === 'Packed' || d.status === 'In Transit') u.open++;
+      map.set(d.courier, u);
+    }
+    return map;
+  });
+
+  /** Keeps dispatches pointing at a courier after it is renamed. */
+  renameCourier(oldName: string, newName: string): void {
+    if (oldName === newName) return;
+    this.dispatches.update(list => list.map(d => (d.courier === oldName ? { ...d, courier: newName } : d)));
   }
 
   findOrder(soNumber: string): SalesOrder | undefined {

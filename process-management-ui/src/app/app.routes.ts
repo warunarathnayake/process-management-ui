@@ -195,6 +195,16 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'courier-services',
+        loadComponent: () =>
+          import('./components/dispatch-logistics/courier-service/courier-service.component').then(m => m.CourierServiceComponent)
+      },
+      {
+        path: 'couriers',
+        redirectTo: 'courier-services',
+        pathMatch: 'full'
+      },
+      {
         path: 'order-payment',
         redirectTo: 'sales-payments',
         pathMatch: 'full'

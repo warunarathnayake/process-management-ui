@@ -1,0 +1,306 @@
+<div class="courier-page page-fill">
+
+  <!-- Page Header -->
+  <div class="page-header d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="page-title mb-1">
+        <i class="bi bi-truck me-2 text-black-50"></i>Courier Services
+      </h4>
+      <p class="page-subtitle mb-0">Manage couriers and delivery methods used for dispatches</p>
+    </div>
+    <button class="btn btn-outline-dark btn-sm px-3" (click)="openAddModal()">
+      <i class="bi bi-plus-circle me-1"></i> Add Courier
+    </button>
+  </div>
+
+  <!-- Filters & Search Bar -->
+  <div class="filter-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="search-wrapper flex-grow-1">
+      <span class="search-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+      <input
+        type="text"
+        class="form-control form-control-sm search-input"
+        placeholder="Search couriers by name, code, contact, phone, email, or coverage…"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+      />
+      <button *ngIf="searchQuery()" type="button" class="btn btn-link btn-sm search-clear-btn" (click)="onSearch('')" title="Clear search">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+
+    <div class="category-filter">
+      <select class="form-select form-select-sm" [ngModel]="typeFilter()" (ngModelChange)="setTypeFilter($event)">
+        <option value="All">All Service Types</option>
+        <option *ngFor="let t of serviceTypes" [value]="t">{{ t }}</option>
+      </select>
+    </div>
+
+    <div class="btn-group status-filter" role="group">
+      <button
+        *ngFor="let s of ['All', 'Active', 'Inactive']"
+        type="button"
+        class="btn btn-outline-dark btn-sm"
+        [class.active]="statusFilter() === s"
+        (click)="setStatusFilter(s)"
+      >{{ s }}</button>
+    </div>
+  </div>
+
+  <!-- Couriers Table -->
+  <div class="table-card shadow-sm" data-bs-theme="light">
+    <div class="table-responsive" [appAutoPageSize]="pageSize" [autoPageSizeCurrentPage]="currentPage">
+      <table class="table table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 50px;">#</th>
+            <th scope="col">Courier Service</th>
+            <th scope="col">Contact</th>
+            <th scope="col">Coverage</th>
+            <th scope="col">Dispatches</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Empty State -->
+          <tr *ngIf="filteredCouriers().length === 0">
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>No courier services found matching your criteria.
+            </td>
+          </tr>
+
+          <tr *ngFor="let c of paginatedCouriers(); let i = index">
+            <th scope="row" class="fw-bold text-black">{{ (currentPage() - 1) * pageSize() + i + 1 }}</th>
+
+            <!-- Name, Code & Type -->
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="avatar"><i class="bi" [ngClass]="typeIcon(c.serviceType)"></i></div>
+                <div class="d-flex flex-column name-wrap">
+                  <span class="fw-medium text-black ellipsis-name" [title]="c.name">{{ c.name }}</span>
+                  <span class="code-text text-muted">{{ c.code }} · {{ c.serviceType }}</span>
+                </div>
+              </div>
+            </td>
+
+            <!-- Contact -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="text-black fw-medium">{{ c.contactPerson || '—' }}</span>
+                <span class="sub-text text-muted ellipsis-name contact-line" [title]="c.email ? c.phone + ' · ' + c.email : c.phone">
+                  {{ c.phone }}<ng-container *ngIf="c.email"> · <a class="email-link" [href]="'mailto:' + c.email">{{ c.email }}</a></ng-container>
+                </span>
+              </div>
+            </td>
+
+            <!-- Coverage -->
+            <td>
+              <div class="d-flex flex-column name-wrap">
+                <span class="text-black ellipsis-name coverage" [title]="c.coverage">{{ c.coverage || '—' }}</span>
+                <a *ngIf="trackingSite(c) as site" class="sub-text track-link" [href]="site" target="_blank" rel="noopener">
+                  <i class="bi bi-link-45deg"></i> Track online<i class="bi bi-box-arrow-up-right"></i>
+                </a>
+              </div>
+            </td>
+
+            <!-- Dispatch usage -->
+            <td>
+              <ng-container *ngIf="usage(c) as u">
+                <div class="d-flex flex-column name-wrap">
+                  <span class="text-black fw-medium">{{ u.total }} total</span>
+                  <span class="sub-text" [class.text-muted]="!u.open" [class.open-count]="u.open">
+                    {{ u.open ? u.open + ' in progress' : 'None in progress' }}
+                  </span>
+                </div>
+              </ng-container>
+            </td>
+
+            <!-- Status -->
+            <td>
+              <span
+                class="status-badge"
+                [class.status-active]="c.status === 'Active'"
+                [class.status-inactive]="c.status === 'Inactive'"
+                (click)="toggleStatus(c)"
+                title="Click to toggle status">
+                <i class="bi" [class.bi-check-circle-fill]="c.status === 'Active'" [class.bi-x-circle-fill]="c.status === 'Inactive'"></i>
+                {{ c.status }}
+              </span>
+            </td>
+
+            <!-- Actions -->
+            <td class="text-center text-nowrap">
+              <button class="btn btn-sm btn-link p-1 text-secondary" aria-label="View Dispatches"
+                      [disabled]="!usage(c).total" (click)="viewDispatches(c)">
+                <i class="bi bi-box-seam fs-5"></i>
+              </button>
+              <button class="btn btn-sm btn-link p-1 text-secondary" aria-label="Edit Courier" (click)="openEditModal(c)">
+                <i class="bi bi-pencil-square fs-5"></i>
+              </button>
+              <button class="btn btn-sm btn-link p-1 text-danger" aria-label="Delete Courier"
+                      [disabled]="!canDelete(c)" (click)="deleteCourier(c)">
+                <i class="bi bi-trash3 fs-5"></i>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table Footer with Legend & Pagination -->
+    <div class="table-footer d-flex align-items-center justify-content-between gap-3">
+      <span class="text-black-50 small">
+        Showing {{ showingFrom() }} to {{ showingTo() }} of {{ filteredCouriers().length }} courier services
+      </span>
+
+      <div class="action-legend" aria-label="Table actions legend">
+        <span class="legend-label">Actions:</span>
+        <span class="legend-item"><i class="bi bi-box-seam text-secondary"></i> View Dispatches</span>
+        <span class="legend-item"><i class="bi bi-pencil-square text-secondary"></i> Edit Courier</span>
+        <span class="legend-item"><i class="bi bi-trash3 text-danger"></i> Delete Courier</span>
+      </div>
+
+      <nav aria-label="Courier services pagination" *ngIf="totalPages() > 1">
+        <ul class="pagination pagination-sm pagination-outline-dark mb-0">
+          <li class="page-item" [class.disabled]="currentPage() === 1">
+            <button type="button" class="page-link" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() === 1" aria-label="Previous">Previous</button>
+          </li>
+          <li *ngFor="let p of pageNumbers()" class="page-item" [class.active]="currentPage() === p" [class.disabled]="p === null">
+            <button *ngIf="p !== null; else pageGap" type="button" class="page-link" (click)="goToPage(p)"
+                    [attr.aria-current]="currentPage() === p ? 'page' : null">{{ p }}</button>
+            <ng-template #pageGap><span class="page-link page-gap" aria-hidden="true">…</span></ng-template>
+          </li>
+          <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+            <button type="button" class="page-link" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() === totalPages()" aria-label="Next">Next</button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+
+</div>
+
+<!-- Add / Edit Courier Modal -->
+<ng-container *ngIf="showModal()">
+  <div class="modal fade show d-block" data-bs-theme="light" tabindex="-1" (click)="closeModal()" aria-modal="true" role="dialog">
+    <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-content shadow border-0">
+
+        <div class="modal-header border-0 pt-4 px-4 pb-0 d-block">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+            <h5 class="modal-title fs-5 fw-bold mb-0">
+              <i class="bi bi-truck me-2 text-black-50"></i>
+              {{ editing() ? 'Edit Courier Service' : 'Add Courier Service' }}
+            </h5>
+            <button type="button" class="modal-close-btn" (click)="closeModal()" aria-label="Close">
+              <i class="bi bi-x-circle"></i>
+            </button>
+          </div>
+          <p class="modal-subtitle mb-0">
+            {{ editing() ? 'Update the courier\'s contact and tracking details. Renaming it also updates its dispatches.' : 'Add a courier or delivery method that dispatches can use.' }}
+          </p>
+        </div>
+
+        <div class="modal-body px-4 py-3">
+          <div class="row g-3">
+            <!-- Name -->
+            <div class="col-md-8">
+              <label class="form-label form-label-sm">Courier Name</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-truck"></i></span>
+                <input type="text" class="form-control form-control-sm" placeholder="e.g. Island Express Couriers" [(ngModel)]="formData.name" />
+              </div>
+            </div>
+
+            <!-- Code -->
+            <div class="col-md-4">
+              <label class="form-label form-label-sm">Courier Code</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-hash"></i></span>
+                <input type="text" class="form-control form-control-sm text-uppercase" placeholder="e.g. CRR-006" [(ngModel)]="formData.code" />
+              </div>
+            </div>
+
+            <!-- Service Type -->
+            <div class="col-md-4">
+              <label class="form-label form-label-sm">Service Type</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi" [ngClass]="typeIcon(formData.serviceType)"></i></span>
+                <select class="form-select form-select-sm" [(ngModel)]="formData.serviceType">
+                  <option *ngFor="let t of serviceTypes" [value]="t">{{ t }}</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Contact Person -->
+            <div class="col-md-4">
+              <label class="form-label form-label-sm">Contact Person <span class="text-muted fw-normal">· optional</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                <input type="text" class="form-control form-control-sm" placeholder="e.g. Nadeesha Wickramasinghe" [(ngModel)]="formData.contactPerson" />
+              </div>
+            </div>
+
+            <!-- Phone -->
+            <div class="col-md-4">
+              <label class="form-label form-label-sm">Phone</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                <input type="tel" class="form-control form-control-sm" placeholder="e.g. +94 11 245 8800" [(ngModel)]="formData.phone" />
+              </div>
+            </div>
+
+            <!-- Email -->
+            <div class="col-md-6">
+              <label class="form-label form-label-sm">Email <span class="text-muted fw-normal">· optional</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                <input type="email" class="form-control form-control-sm" placeholder="e.g. bookings@courier.lk" [(ngModel)]="formData.email" />
+              </div>
+            </div>
+
+            <!-- Coverage -->
+            <div class="col-md-6">
+              <label class="form-label form-label-sm">Coverage <span class="text-muted fw-normal">· optional</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+                <input type="text" class="form-control form-control-sm" placeholder="e.g. Island-wide" [(ngModel)]="formData.coverage" />
+              </div>
+            </div>
+
+            <!-- Tracking Link (courier companies only) -->
+            <div class="col-12" *ngIf="hasTracking">
+              <label class="form-label form-label-sm">Tracking Link <span class="text-muted fw-normal">· optional</span></label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                <input type="url" class="form-control form-control-sm" placeholder="e.g. https://courier.lk/track" [(ngModel)]="formData.trackingUrl" />
+              </div>
+              <p class="modal-field-desc mt-1 mb-0">The courier's tracking page; tracking numbers on dispatches open this page to look them up.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer border-0 px-4 pb-4 pt-2 gap-2">
+          <div class="form-check form-switch status-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="courierStatusSwitch"
+                   [checked]="formData.status === 'Active'"
+                   (change)="formData.status = $any($event.target).checked ? 'Active' : 'Inactive'" />
+            <label class="form-check-label" for="courierStatusSwitch">
+              {{ formData.status }}
+              <span class="status-hint">· {{ formData.status === 'Active' ? 'Selectable on new dispatches' : 'Not selectable on new dispatches' }}</span>
+            </label>
+          </div>
+          <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="resetForm()">
+            <i class="bi bi-arrow-counterclockwise"></i> Reset
+          </button>
+          <button type="button" class="btn btn-outline-dark btn-sm modal-btn" (click)="save()">
+            <i class="bi bi-check-circle"></i> Save
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" (click)="closeModal()"></div>
+</ng-container>

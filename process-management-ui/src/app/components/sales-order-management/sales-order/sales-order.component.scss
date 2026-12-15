@@ -737,3 +737,13 @@
   margin-left: auto;
 }
 
+
+// Tracking number that opens the courier's tracking page.
+.track-link {
+  color: $dark-primary;
+  text-decoration: none;
+  font-weight: 600;
+
+  i { font-size: 0.68em; margin-left: 2px; }
+  &:hover { text-decoration: underline; }
+}

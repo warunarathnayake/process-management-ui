@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CustomerStoreService } from '../../customer-management/customer-store.service';
 import { Dispatch, DispatchStoreService } from '../../dispatch-logistics/dispatch-store.service';
+import { CourierStoreService } from '../../dispatch-logistics/courier-store.service';
 import { CustomerFormModalComponent, CustomerSavedEvent } from '../../customer-management/customer-form-modal/customer-form-modal.component';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
 import {
@@ -87,6 +88,7 @@ export class SalesOrderComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly customerStore = inject(CustomerStoreService);
   private readonly dispatchStore = inject(DispatchStoreService);
+  private readonly courierStore = inject(CourierStoreService);
   private readonly orderStore = inject(SalesOrderStoreService);
 
   // ── Reference Catalogs (Customers & Finished Products) ────────────────────
@@ -807,6 +809,11 @@ export class SalesOrderComponent implements OnInit {
       case 'Delivered':  return 'bi-check-circle-fill';
       case 'Returned':   return 'bi-arrow-return-left';
     }
+  }
+
+  /** The courier's tracking page for this dispatch, if the courier has one. */
+  trackingLink(d: Dispatch): string | null {
+    return this.courierStore.trackingLink(d.courier, d.trackingNumber);
   }
 
   viewDispatch(d: Dispatch): void {
