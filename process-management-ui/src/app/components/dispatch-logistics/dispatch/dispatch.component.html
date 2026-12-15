@@ -204,7 +204,7 @@
                       [class.is-placeholder]="!formData.soNumber"
                       [(ngModel)]="formData.soNumber"
                       (ngModelChange)="onOrderChange($event)">
-                <option value="" disabled>{{ dispatchableOrders().length ? 'Select a confirmed order…' : 'No confirmed orders waiting for dispatch' }}</option>
+                <option value="" disabled>{{ dispatchableOrders().length ? 'Select an order to dispatch…' : 'No orders waiting for dispatch' }}</option>
                 <option *ngFor="let so of dispatchableOrders()" [value]="so.soNumber">
                   {{ so.soNumber }} · {{ so.customerName }} · due {{ so.deliveryDate | date:'dd MMM' }}
                 </option>
@@ -440,7 +440,7 @@
             <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
             <input type="text" class="form-control form-control-sm" placeholder="e.g. Customer closed, wrong address" [(ngModel)]="returnReason" />
           </div>
-          <p class="modal-field-desc mt-1 mb-0">The order goes back to Confirmed so it can be dispatched again.</p>
+          <p class="modal-field-desc mt-1 mb-0">The order is marked Returned and can be dispatched again.</p>
         </div>
       </div>
 

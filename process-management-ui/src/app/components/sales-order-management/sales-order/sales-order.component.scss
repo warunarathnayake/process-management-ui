@@ -180,8 +180,10 @@
 .so-status-badge {
   &.so-status-draft      { background: #e2e8f0; color: #334155; }
   &.so-status-confirmed  { background: #dbeafe; color: #1d4ed8; }
+  &.so-status-packed     { background: #ede9fe; color: #6d28d9; }
   &.so-status-dispatched { background: #fef3c7; color: #b45309; }
   &.so-status-delivered  { background: #dcfce7; color: #15803d; }
+  &.so-status-returned   { background: #ffedd5; color: #c2410c; }
   &.so-status-cancelled  { background: #fee2e2; color: #dc2626; }
 }
 
@@ -190,6 +192,68 @@
   &.so-pay-clearing { background: #fef3c7; color: #b45309; }
   &.so-pay-partial  { background: #e0f2fe; color: #0369a1; }
   &.so-pay-unpaid   { background: #f1f5f9; color: #475569; }
+}
+
+// ── Delivery info (read-only, from Dispatches) ──────────────────────────────
+.status-cell {
+  gap: 0.15rem;
+}
+
+.status-date {
+  font-size: 0.73rem;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+}
+
+.dsp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.2em 0.6em;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.dsp-packed     { background: #e2e8f0; color: #334155; }
+  &.dsp-in-transit { background: #fef3c7; color: #b45309; }
+  &.dsp-delivered  { background: #dcfce7; color: #15803d; }
+  &.dsp-returned   { background: #fee2e2; color: #dc2626; }
+}
+
+.so-delivery-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+  min-width: 0;
+  padding: 0.4rem 0.8rem;
+  background-color: $bg-surface-subtle;
+  border: 1px solid $border-light;
+  font-size: 0.78rem;
+  color: $dark-secondary;
+  white-space: nowrap;
+  overflow: hidden;
+
+  .delivery-title {
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $dark-muted;
+  }
+
+  .text-truncate { min-width: 0; }
+
+  .delivery-link {
+    padding: 0;
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: $dark-primary;
+    text-decoration: none;
+    flex-shrink: 0;
+
+    &:hover { text-decoration: underline; }
+  }
 }
 
 // ── Window-Responsive Modals (Dynamically Scales Width & Height on Resize) ──

@@ -1,5 +1,15 @@
 import { Injectable, signal } from '@angular/core';
-import type { SalesOrder } from './sales-order/sales-order.component';
+import type { SalesOrder, SalesOrderStatus } from './sales-order/sales-order.component';
+
+/**
+ * Orders that are real business: confirmed and onwards (including packed and
+ * returned ones). Drafts and cancelled orders are not. Used for payments,
+ * customer history, discounts and credit checks.
+ */
+export function isLiveOrder(status: SalesOrderStatus): boolean {
+  return status === 'Confirmed' || status === 'Packed' || status === 'Dispatched' ||
+    status === 'Delivered' || status === 'Returned';
+}
 
 export type OrderPaymentMethod =
   | 'Bank Transfer'
@@ -241,15 +251,15 @@ export class SalesOrderStoreService {
   }
 
   /**
-   * A customer's earlier orders up to a date: Confirmed, Dispatched, and
-   * Delivered orders count; Drafts and Cancelled orders do not.
+   * A customer's earlier orders up to a date: live orders count;
+   * Drafts and Cancelled orders do not.
    */
   customerPastOrders(customerCode: string, onOrBeforeDate: string, excludeSoNumber?: string): SalesOrder[] {
     return this.salesOrders().filter(so =>
       so.customerCode === customerCode &&
       so.soNumber !== excludeSoNumber &&
       so.orderDate <= onOrBeforeDate &&
-      (so.status === 'Confirmed' || so.status === 'Dispatched' || so.status === 'Delivered')
+      isLiveOrder(so.status)
     );
   }
 
@@ -434,7 +444,7 @@ export class SalesOrderStoreService {
       paymentTerms: 'Net 30',
       discountPercent: 8,
       discountScheme: 'Hospitality & Spa Tier',
-      status: 'Confirmed',
+      status: 'Packed',
       notes: 'Eco-friendly refill packaging requested',
       items: [
         { productSku: 'PRD-BDY-005', productName: 'Exfoliating Himalayan Salt Scrub', pack: 'Jar (200ml)',    quantity: 80, unitPrice: 19.50 },

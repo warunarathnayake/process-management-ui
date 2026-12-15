@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AutoPageSizeDirective } from '../../../shared/directives/auto-page-size.directive';
@@ -26,12 +27,29 @@ type StatusStep = 'In Transit' | 'Delivered' | 'Returned';
   templateUrl: './dispatch.component.html',
   styleUrls: ['./dispatch.component.scss']
 })
-export class DispatchComponent {
+export class DispatchComponent implements OnInit {
   private readonly store = inject(DispatchStoreService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly customerStore = inject(CustomerStoreService);
 
   readonly couriers = COURIERS;
   readonly statusFilters: readonly ('All' | DispatchStatus)[] = ['All', 'Packed', 'In Transit', 'Delivered', 'Returned'];
+
+  ngOnInit(): void {
+    // Sales Orders → "View Dispatch" links here with ?view=DSP-xxxx
+    this.route.queryParamMap.subscribe(params => {
+      const number = params.get('view')?.trim().toUpperCase();
+      if (!number) return;
+      const d = this.store.dispatches().find(x => x.dispatchNumber.toUpperCase() === number);
+      if (d) {
+        this.onSearch(d.dispatchNumber);
+        this.openView(d);
+      }
+      // Clear the parameter so a refresh doesn't open it again
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    });
+  }
 
   // ── Filters & Pagination ─────────────────────────────────────────────────
   searchQuery   = signal('');
@@ -93,12 +111,7 @@ export class DispatchComponent {
 
   /** Date the dispatch reached its current status (shown under the status badge). */
   stepDate(d: Dispatch): string {
-    switch (d.status) {
-      case 'In Transit': return d.inTransitDate ?? d.dispatchDate;
-      case 'Delivered':  return d.deliveredDate ?? d.dispatchDate;
-      case 'Returned':   return d.returnedDate ?? d.inTransitDate ?? d.dispatchDate;
-      default:           return d.dispatchDate;
-    }
+    return this.store.stepDate(d);
   }
 
   canEdit(d: Dispatch): boolean {

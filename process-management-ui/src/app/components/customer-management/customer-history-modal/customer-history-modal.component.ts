@@ -4,13 +4,12 @@ import { Router } from '@angular/router';
 import { Customer } from '../customer-store.service';
 import {
   DerivedOrderPaymentStatus,
-  SalesOrderStoreService
+  SalesOrderStoreService,
+  isLiveOrder
 } from '../../sales-order-management/sales-order-store.service';
 import type { SalesOrder, SalesOrderStatus } from '../../sales-order-management/sales-order/sales-order.component';
 import { pageWindow } from '../../../shared/utils/pagination';
 
-/** Orders that count towards totals; drafts and cancelled orders do not. */
-const COUNTED: ReadonlySet<SalesOrderStatus> = new Set<SalesOrderStatus>(['Confirmed', 'Dispatched', 'Delivered']);
 
 interface HistoryRow {
   so: SalesOrder;
@@ -63,7 +62,7 @@ export class CustomerHistoryModalComponent {
         so,
         netTotal: this.orderStore.orderNetTotal(so),
         payment: this.orderStore.orderPaymentStatus(so),
-        counted: COUNTED.has(so.status)
+        counted: isLiveOrder(so.status)
       }));
   });
 
@@ -132,9 +131,11 @@ export class CustomerHistoryModalComponent {
     switch (status) {
       case 'Draft':      return 'bi-file-earmark';
       case 'Confirmed':  return 'bi-check-circle-fill';
+      case 'Packed':     return 'bi-box-seam';
       case 'Dispatched': return 'bi-truck';
       case 'Delivered':  return 'bi-box-seam-fill';
       case 'Cancelled':  return 'bi-x-circle-fill';
+      case 'Returned':   return 'bi-arrow-return-left';
     }
   }
 

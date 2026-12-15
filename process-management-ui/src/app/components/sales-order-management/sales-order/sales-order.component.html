@@ -69,7 +69,6 @@
             <th scope="col" style="width: 50px;">#</th>
             <th scope="col">SO Number</th>
             <th scope="col">Customer</th>
-            <th scope="col">Delivery</th>
             <th scope="col" class="text-end">Net Total</th>
             <th scope="col">Payment</th>
             <th scope="col">Status</th>
@@ -79,7 +78,7 @@
         <tbody>
           <!-- Empty State -->
           <tr *ngIf="filteredOrders().length === 0">
-            <td colspan="8" class="text-center py-5 text-muted">
+            <td colspan="7" class="text-center py-5 text-muted">
               <i class="bi bi-inbox fs-2 d-block mb-2"></i>No sales orders found matching your criteria.
             </td>
           </tr>
@@ -109,11 +108,6 @@
               </div>
             </td>
 
-            <!-- Delivery Date -->
-            <td>
-              <span class="fw-medium text-black">{{ so.deliveryDate | date:'dd MMM yyyy' }}</span>
-            </td>
-
             <!-- Net Total -->
             <td class="text-end">
               <div class="fw-bold text-black">{{ orderTotal(so) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
@@ -130,12 +124,23 @@
               </span>
             </td>
 
-            <!-- Order Status -->
+            <!-- Order Status, with the date of the current step (or the due date before dispatch) -->
             <td>
-              <span class="so-status-badge" [ngClass]="statusBadgeClass(so.status)">
-                <i class="bi" [ngClass]="statusIcon(so.status)"></i>
-                {{ so.status }}
-              </span>
+              <div class="d-flex flex-column align-items-start status-cell">
+                <span class="so-status-badge" [ngClass]="statusBadgeClass(so.status)">
+                  <i class="bi" [ngClass]="statusIcon(so.status)"></i>
+                  {{ so.status }}
+                </span>
+                <ng-container *ngIf="statusDate(so) as sd">
+                  <span *ngIf="so.status === 'Draft' || so.status === 'Confirmed'; else stepDate"
+                        class="status-date text-nowrap" [ngClass]="isOverdue(so) ? 'text-danger fw-semibold' : 'text-muted'">
+                    {{ isOverdue(so) ? 'Overdue' : 'Due' }} {{ sd | date:'dd MMM yyyy' }}
+                  </span>
+                  <ng-template #stepDate>
+                    <span class="status-date text-muted text-nowrap">{{ sd | date:'dd MMM yyyy' }}</span>
+                  </ng-template>
+                </ng-container>
+              </div>
             </td>
 
             <!-- Actions -->
@@ -680,6 +685,28 @@
             <div class="fw-bold text-black metric-value text-truncate">{{ orderTotal(vso) | currency:'Rs. ':'symbol':'1.2-2' }}</div>
             <div class="sub-text text-muted text-truncate">Terms: {{ vso.paymentTerms }}</div>
           </div>
+        </div>
+
+        <!-- Delivery (read-only) -->
+        <div *ngIf="vso.status !== 'Draft' && vso.status !== 'Cancelled'" class="so-delivery-strip rounded-3 mb-2 flex-shrink-0">
+          <span class="delivery-title"><i class="bi bi-truck me-1"></i>Delivery</span>
+          <ng-container *ngIf="orderDispatch(vso) as od; else notDispatched">
+            <span class="fw-semibold text-black">{{ od.dispatchNumber }}</span>
+            <span class="dsp-badge" [ngClass]="dispatchBadgeClass(od)"><i class="bi" [ngClass]="dispatchIcon(od)"></i> {{ od.status }}</span>
+            <span class="text-nowrap">{{ dispatchDate(od) | date:'dd MMM yyyy' }}</span>
+            <span class="text-truncate">{{ od.courier }}<ng-container *ngIf="od.trackingNumber"> · {{ od.trackingNumber }}</ng-container></span>
+            <span *ngIf="od.status === 'Delivered' && od.receivedBy" class="text-truncate">Received by {{ od.receivedBy }}</span>
+            <span *ngIf="od.status === 'Returned' && od.returnReason" class="text-truncate">Returned: {{ od.returnReason }}</span>
+            <span *ngIf="earlierReturns(vso, od) > 0" class="text-muted text-nowrap">
+              · {{ earlierReturns(vso, od) }} earlier {{ earlierReturns(vso, od) === 1 ? 'dispatch' : 'dispatches' }} returned
+            </span>
+            <button type="button" class="btn btn-link btn-sm delivery-link ms-auto" (click)="viewDispatch(od)">
+              <i class="bi bi-box-arrow-up-right me-1"></i>View Dispatch
+            </button>
+          </ng-container>
+          <ng-template #notDispatched>
+            <span class="text-muted">Not packed for dispatch yet</span>
+          </ng-template>
         </div>
 
         <!-- Ordered Products Table -->
